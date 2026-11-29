@@ -619,15 +619,21 @@ class ElectricityFlowEngine:
             self._entity_modes[entity_id] = (last, since or now)
 
     def _unit_mode(self, unit: Unit, now: datetime) -> str:
-        """Return the mode of a heat pump from its entities."""
-        modes: list[str | None] = []
-        for entity_id in unit.mode_entities:
-            mode, since = self._entity_modes.get(entity_id, (None, now))
-            if since is not None and (now - since).total_seconds() >= MODE_UNAVAILABLE_SECONDS:
-                # Unavailable for too long: the mode is not known
-                mode = None
-            modes.append(mode)
-        return combined_mode(modes)
+        """Return the mode of a heat pump.
+
+        The mode sensor when it has one and it tells a mode, otherwise the
+        mode the integration finds from its climate entities.
+        """
+        if unit.mode_sensor and (mode := self._known_mode(unit.mode_sensor, now)) is not None:
+            return mode
+        return combined_mode(self._known_mode(e, now) for e in unit.climate_entities)
+
+    def _known_mode(self, entity_id: str, now: datetime) -> str | None:
+        """Return the mode of an entity (None when unavailable for too long)."""
+        mode, since = self._entity_modes.get(entity_id, (None, now))
+        if since is not None and (now - since).total_seconds() >= MODE_UNAVAILABLE_SECONDS:
+            return None
+        return mode
 
     @callback
     def _handle_mode_change(self, event: Event[EventStateChangedData]) -> None:
@@ -720,7 +726,7 @@ class ElectricityFlowEngine:
     @callback
     def _book_finished_period(self, end: datetime) -> None:
         """Calculate kWh x average price per output for the quarter that ended."""
-        if not self._price_avg and not self.heat_pumps:
+        if not self._price_avg and not any(unit.energy_sensors for unit in self.units):
             return
         # Close the price averages at the real end of the quarter
         averages = {
@@ -799,16 +805,25 @@ class ElectricityFlowEngine:
             costs=costs,
             unit_costs=unit_costs,
             unit_totals=unit_totals,
-            unit_energy={
-                unit.id: {
-                    TOTAL_KEY: self.consumer_split.counted.get(unit.id, 0.0),
-                    **self.mode_split.get(unit.id, ConsumerSplit()).counted,
-                }
-                for unit in self.heat_pumps
-            },
+            unit_energy={unit.id: self._unit_energy(unit) for unit in self.units},
         )
         for booking_callback in list(self._booking_listeners):
             booking_callback(self.last_booking)
+
+    def _unit_energy(self, unit: Unit) -> dict[str, float]:
+        """Return the kWh of a device in the period that ends, for its kWh sensors.
+
+        Every flow of the device; a consumer its share of every flow to home and
+        as total what it used, a heat pump also every mode.
+        """
+        if not unit.is_consumer:
+            return dict(self.unit_results.get(unit.id, {}))
+        flows = self.consumer_split.flows.get(unit.id, {})
+        return {
+            **{key: flows.get(key, 0.0) for key in HOME_FLOWS},
+            TOTAL_KEY: self.consumer_split.counted.get(unit.id, 0.0),
+            **self.mode_split.get(unit.id, ConsumerSplit()).counted,
+        }
 
     @staticmethod
     def _total_parts(

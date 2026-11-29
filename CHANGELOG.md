@@ -3,6 +3,23 @@
 All notable changes per version. Versions without a release were test versions on the
 way to the next release.
 
+## 0.13.1 - unreleased
+
+Nothing changes for existing devices: the new option is off.
+
+### Added
+- **kWh sensors per day and month** is now an option of every device (grid, solar set,
+  battery, consumer, heat pump), on the first page of its form. A device gets a sensor
+  for today and this month of every flow, for example `sensor.ef_kwh_marstek_battery_home_day`;
+  a consumer what it used (`sensor.ef_kwh_<name>_day`) and its part from solar, battery and
+  grid (`sensor.ef_kwh_<name>_solar_day`, ...); a heat pump also every mode.
+
+### Changed
+- The heat pump form has two pages. The second has the **climate devices** (the
+  integration finds the active mode from them), an optional **mode sensor** and the
+  stand-by power. A mode sensor wins over the climate devices; while it is unavailable
+  the climate devices count.
+
 ## 0.13.0 - unreleased
 
 Nothing changes until you add a heat pump.

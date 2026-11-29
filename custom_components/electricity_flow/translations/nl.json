@@ -162,12 +162,6 @@
       "heat_pump_standby_cost_month": {
         "name": "Maand {currency} – {name} stand-by"
       },
-      "heat_pump_total_energy_day": {
-        "name": "Dag kWh – {name}"
-      },
-      "heat_pump_total_energy_month": {
-        "name": "Maand kWh – {name}"
-      },
       "heat_pump_cooling_energy_day": {
         "name": "Dag kWh – {name} koelen"
       },
@@ -191,6 +185,72 @@
       },
       "heat_pump_standby_energy_month": {
         "name": "Maand kWh – {name} stand-by"
+      },
+      "total_energy_day": {
+        "name": "Dag kWh – {name}"
+      },
+      "solar_to_home_energy_day": {
+        "name": "Dag kWh – Zon naar huis"
+      },
+      "solar_to_grid_energy_day": {
+        "name": "Dag kWh – Zon naar net"
+      },
+      "solar_to_battery_energy_day": {
+        "name": "Dag kWh – Zon naar accu"
+      },
+      "grid_to_home_energy_day": {
+        "name": "Dag kWh – Net naar huis"
+      },
+      "grid_to_battery_energy_day": {
+        "name": "Dag kWh – Net naar accu"
+      },
+      "battery_to_home_energy_day": {
+        "name": "Dag kWh – Accu naar huis"
+      },
+      "battery_to_grid_energy_day": {
+        "name": "Dag kWh – Accu naar net"
+      },
+      "consumer_solar_to_home_energy_day": {
+        "name": "Dag kWh – Zon naar {name}"
+      },
+      "consumer_battery_to_home_energy_day": {
+        "name": "Dag kWh – Accu naar {name}"
+      },
+      "consumer_grid_to_home_energy_day": {
+        "name": "Dag kWh – Net naar {name}"
+      },
+      "total_energy_month": {
+        "name": "Maand kWh – {name}"
+      },
+      "solar_to_home_energy_month": {
+        "name": "Maand kWh – Zon naar huis"
+      },
+      "solar_to_grid_energy_month": {
+        "name": "Maand kWh – Zon naar net"
+      },
+      "solar_to_battery_energy_month": {
+        "name": "Maand kWh – Zon naar accu"
+      },
+      "grid_to_home_energy_month": {
+        "name": "Maand kWh – Net naar huis"
+      },
+      "grid_to_battery_energy_month": {
+        "name": "Maand kWh – Net naar accu"
+      },
+      "battery_to_home_energy_month": {
+        "name": "Maand kWh – Accu naar huis"
+      },
+      "battery_to_grid_energy_month": {
+        "name": "Maand kWh – Accu naar net"
+      },
+      "consumer_solar_to_home_energy_month": {
+        "name": "Maand kWh – Zon naar {name}"
+      },
+      "consumer_battery_to_home_energy_month": {
+        "name": "Maand kWh – Accu naar {name}"
+      },
+      "consumer_grid_to_home_energy_month": {
+        "name": "Maand kWh – Net naar {name}"
       }
     }
   },
@@ -283,7 +343,8 @@
             "price_grid_to_home": "Prijs – Net naar huis",
             "price_template_grid_to_home": "via template (optioneel)",
             "price_grid_to_battery": "Prijs – Net naar batterij",
-            "price_template_grid_to_battery": "via template (optioneel)"
+            "price_template_grid_to_battery": "via template (optioneel)",
+            "energy_sensors": "kWh-sensoren per dag en maand"
           },
           "data_description": {
             "grid_import_sensor": "Oplopende energiesensor van de stroom die je van het net haalt.",
@@ -291,7 +352,8 @@
             "price_grid_to_home": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
             "price_template_grid_to_home": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
             "price_grid_to_battery": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
-            "price_template_grid_to_battery": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh."
+            "price_template_grid_to_battery": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
+            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand van elke stroom van dit apparaat."
           }
         },
         "solar": {
@@ -303,7 +365,8 @@
             "price_solar_to_grid": "Prijs – Zon naar net",
             "price_template_solar_to_grid": "via template (optioneel)",
             "price_solar_to_battery": "Prijs – Zon naar batterij",
-            "price_template_solar_to_battery": "via template (optioneel)"
+            "price_template_solar_to_battery": "via template (optioneel)",
+            "energy_sensors": "kWh-sensoren per dag en maand"
           },
           "data_description": {
             "name": "Bijvoorbeeld \"Dak oost\". Wordt gebruikt in de naam van het apparaat en de sensoren.",
@@ -313,7 +376,8 @@
             "price_solar_to_grid": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
             "price_template_solar_to_grid": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
             "price_solar_to_battery": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
-            "price_template_solar_to_battery": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh."
+            "price_template_solar_to_battery": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
+            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand van elke stroom van dit apparaat."
           },
           "description": "Kies de energiemeter van de omvormer van deze zonneset en optioneel een prijs per stroom uit de set. De set krijgt een eigen apparaat; per kwartier krijgt hij zijn deel van de zonnestromen, naar zijn aandeel in de opbrengst.",
           "title": "Zonnepanelenset toevoegen"
@@ -328,7 +392,8 @@
             "price_battery_to_home": "Prijs – Batterij naar huis",
             "price_template_battery_to_home": "via template (optioneel)",
             "price_battery_to_grid": "Prijs – Batterij naar net",
-            "price_template_battery_to_grid": "via template (optioneel)"
+            "price_template_battery_to_grid": "via template (optioneel)",
+            "energy_sensors": "kWh-sensoren per dag en maand"
           },
           "data_description": {
             "name": "Bijvoorbeeld \"Thuisaccu\". Wordt gebruikt in de naam van het apparaat en de sensoren.",
@@ -337,7 +402,8 @@
             "price_battery_to_home": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
             "price_template_battery_to_home": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
             "price_battery_to_grid": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
-            "price_template_battery_to_grid": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh."
+            "price_template_battery_to_grid": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
+            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand van elke stroom van dit apparaat."
           }
         },
         "reconfigure_grid": {
@@ -349,7 +415,8 @@
             "price_grid_to_home": "Prijs – Net naar huis",
             "price_template_grid_to_home": "via template (optioneel)",
             "price_grid_to_battery": "Prijs – Net naar batterij",
-            "price_template_grid_to_battery": "via template (optioneel)"
+            "price_template_grid_to_battery": "via template (optioneel)",
+            "energy_sensors": "kWh-sensoren per dag en maand"
           },
           "data_description": {
             "grid_import_sensor": "Oplopende energiesensor van de stroom die je van het net haalt.",
@@ -357,7 +424,8 @@
             "price_grid_to_home": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
             "price_template_grid_to_home": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
             "price_grid_to_battery": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
-            "price_template_grid_to_battery": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh."
+            "price_template_grid_to_battery": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
+            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand van elke stroom van dit apparaat."
           }
         },
         "reconfigure_solar": {
@@ -369,7 +437,8 @@
             "price_solar_to_grid": "Prijs – Zon naar net",
             "price_template_solar_to_grid": "via template (optioneel)",
             "price_solar_to_battery": "Prijs – Zon naar batterij",
-            "price_template_solar_to_battery": "via template (optioneel)"
+            "price_template_solar_to_battery": "via template (optioneel)",
+            "energy_sensors": "kWh-sensoren per dag en maand"
           },
           "data_description": {
             "name": "Bijvoorbeeld \"Dak oost\". Wordt gebruikt in de naam van het apparaat en de sensoren.",
@@ -379,7 +448,8 @@
             "price_solar_to_grid": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
             "price_template_solar_to_grid": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
             "price_solar_to_battery": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
-            "price_template_solar_to_battery": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh."
+            "price_template_solar_to_battery": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
+            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand van elke stroom van dit apparaat."
           },
           "description": "Kies de energiemeter van de omvormer van deze zonneset en optioneel een prijs per stroom uit de set. De set krijgt een eigen apparaat; per kwartier krijgt hij zijn deel van de zonnestromen, naar zijn aandeel in de opbrengst.",
           "title": "Zonnepanelenset wijzigen"
@@ -394,7 +464,8 @@
             "price_battery_to_home": "Prijs – Batterij naar huis",
             "price_template_battery_to_home": "via template (optioneel)",
             "price_battery_to_grid": "Prijs – Batterij naar net",
-            "price_template_battery_to_grid": "via template (optioneel)"
+            "price_template_battery_to_grid": "via template (optioneel)",
+            "energy_sensors": "kWh-sensoren per dag en maand"
           },
           "data_description": {
             "name": "Bijvoorbeeld \"Thuisaccu\". Wordt gebruikt in de naam van het apparaat en de sensoren.",
@@ -403,7 +474,8 @@
             "price_battery_to_home": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
             "price_template_battery_to_home": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
             "price_battery_to_grid": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
-            "price_template_battery_to_grid": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh."
+            "price_template_battery_to_grid": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
+            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand van elke stroom van dit apparaat."
           }
         },
         "consumer": {
@@ -412,12 +484,14 @@
           "data": {
             "name": "Naam",
             "consumer_sensors": "Energiemeter",
-            "max_spread_minutes": "Maximale spreiding"
+            "max_spread_minutes": "Maximale spreiding",
+            "energy_sensors": "kWh-sensoren per dag en maand"
           },
           "data_description": {
             "name": "Bijvoorbeeld \"Laadpaal\". Wordt gebruikt in de naam van het apparaat en de sensoren.",
             "consumer_sensors": "Oplopende energiesensor (Wh, kWh of MWh) van dit apparaat. Een dagteller mag ook.",
-            "max_spread_minutes": "Een meting wordt verdeeld over de tijd sinds de vorige, maar over hoogstens zoveel minuten. Standaard 5. Kies voor een meter die traag bijwerkt ongeveer de tijd tussen twee updates (bijvoorbeeld 10 bij elke 10 minuten). Te hoog verdeelt het verbruik na een stilstand ook over die stilstand."
+            "max_spread_minutes": "Een meting wordt verdeeld over de tijd sinds de vorige, maar over hoogstens zoveel minuten. Standaard 5. Kies voor een meter die traag bijwerkt ongeveer de tijd tussen twee updates (bijvoorbeeld 10 bij elke 10 minuten). Te hoog verdeelt het verbruik na een stilstand ook over die stilstand.",
+            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand: wat het verbruikte, en uit zon, accu en net."
           }
         },
         "reconfigure_consumer": {
@@ -426,12 +500,14 @@
           "data": {
             "name": "Naam",
             "consumer_sensors": "Energiemeter",
-            "max_spread_minutes": "Maximale spreiding"
+            "max_spread_minutes": "Maximale spreiding",
+            "energy_sensors": "kWh-sensoren per dag en maand"
           },
           "data_description": {
             "name": "Bijvoorbeeld \"Laadpaal\". Wordt gebruikt in de naam van het apparaat en de sensoren.",
             "consumer_sensors": "Oplopende energiesensor (Wh, kWh of MWh) van dit apparaat. Een dagteller mag ook.",
-            "max_spread_minutes": "Een meting wordt verdeeld over de tijd sinds de vorige, maar over hoogstens zoveel minuten. Standaard 5. Kies voor een meter die traag bijwerkt ongeveer de tijd tussen twee updates (bijvoorbeeld 10 bij elke 10 minuten). Te hoog verdeelt het verbruik na een stilstand ook over die stilstand."
+            "max_spread_minutes": "Een meting wordt verdeeld over de tijd sinds de vorige, maar over hoogstens zoveel minuten. Standaard 5. Kies voor een meter die traag bijwerkt ongeveer de tijd tussen twee updates (bijvoorbeeld 10 bij elke 10 minuten). Te hoog verdeelt het verbruik na een stilstand ook over die stilstand.",
+            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand: wat het verbruikte, en uit zon, accu en net."
           }
         },
         "heat_pump": {
@@ -441,16 +517,12 @@
             "name": "Naam",
             "consumer_sensors": "Energiemeter",
             "max_spread_minutes": "Maximale spreiding",
-            "mode_entities": "Stand",
-            "standby_power": "Stand-by-grens",
             "energy_sensors": "kWh-sensoren per dag en maand"
           },
           "data_description": {
             "name": "Bijvoorbeeld \"Airco\". Wordt gebruikt in de naam van het apparaat en de sensoren.",
             "consumer_sensors": "Oplopende energiesensor (Wh, kWh of MWh) van de hele warmtepomp. Een dagteller mag ook.",
-            "mode_entities": "Optioneel. Eén of meer klimaatentiteiten (bijvoorbeeld elke binnenunit), of een sensor of select met de stand als waarde (cool, heat, off, Koelen, Verwarmen, Standby). Koelen gaat voor verwarmen, verwarmen voor overig; stand-by alleen als alles uit staat. Ventileren, drogen en auto tellen als overig. Leeg: alles telt als overig, behalve de minuten onder de stand-by-grens.",
-            "standby_power": "Optioneel. Een minuut met een gemiddeld vermogen hieronder telt als stand-by, wat de stand ook is. Leeg: alleen stand-by als de warmtepomp uit staat.",
-            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand, in totaal en per stand.",
+            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand: wat hij verbruikte, per stand, en uit zon, accu en net.",
             "max_spread_minutes": "Een meting wordt verdeeld over de tijd sinds de vorige, maar over hoogstens zoveel minuten. Standaard 5. Kies voor een meter die traag bijwerkt ongeveer de tijd tussen twee updates (bijvoorbeeld 10 bij elke 10 minuten). Te hoog verdeelt het verbruik na een stilstand ook over die stilstand."
           }
         },
@@ -461,17 +533,41 @@
             "name": "Naam",
             "consumer_sensors": "Energiemeter",
             "max_spread_minutes": "Maximale spreiding",
-            "mode_entities": "Stand",
-            "standby_power": "Stand-by-grens",
             "energy_sensors": "kWh-sensoren per dag en maand"
           },
           "data_description": {
             "name": "Bijvoorbeeld \"Airco\". Wordt gebruikt in de naam van het apparaat en de sensoren.",
             "consumer_sensors": "Oplopende energiesensor (Wh, kWh of MWh) van de hele warmtepomp. Een dagteller mag ook.",
-            "mode_entities": "Optioneel. Eén of meer klimaatentiteiten (bijvoorbeeld elke binnenunit), of een sensor of select met de stand als waarde (cool, heat, off, Koelen, Verwarmen, Standby). Koelen gaat voor verwarmen, verwarmen voor overig; stand-by alleen als alles uit staat. Ventileren, drogen en auto tellen als overig. Leeg: alles telt als overig, behalve de minuten onder de stand-by-grens.",
-            "standby_power": "Optioneel. Een minuut met een gemiddeld vermogen hieronder telt als stand-by, wat de stand ook is. Leeg: alleen stand-by als de warmtepomp uit staat.",
-            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand, in totaal en per stand.",
+            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand: wat hij verbruikte, per stand, en uit zon, accu en net.",
             "max_spread_minutes": "Een meting wordt verdeeld over de tijd sinds de vorige, maar over hoogstens zoveel minuten. Standaard 5. Kies voor een meter die traag bijwerkt ongeveer de tijd tussen twee updates (bijvoorbeeld 10 bij elke 10 minuten). Te hoog verdeelt het verbruik na een stilstand ook over die stilstand."
+          }
+        },
+        "heat_pump_modes": {
+          "title": "Stand van de warmtepomp",
+          "description": "Hoe de integratie de stand van {name} bepaalt: koelen, verwarmen, overig of stand-by.",
+          "data": {
+            "climate_entities": "Klimaatapparaten",
+            "mode_sensor": "Modus-sensor",
+            "standby_power": "Stand-by-grens"
+          },
+          "data_description": {
+            "climate_entities": "Optioneel. De klimaatentiteiten van deze warmtepomp (bijvoorbeeld elke binnenunit). De integratie bepaalt welke stand actief is: koelen gaat voor verwarmen, verwarmen voor overig; stand-by alleen als alles uit staat. Ventileren, drogen en auto tellen als overig.",
+            "mode_sensor": "Optioneel. Een sensor of select met de stand als waarde (cool, heat, off, Koelen, Verwarmen, Standby). Ingevuld gaat hij voor de klimaatapparaten (die tellen zolang hij onbeschikbaar is). Zonder klimaatapparaten en modus-sensor telt alles als overig, behalve de minuten onder de stand-by-grens.",
+            "standby_power": "Optioneel. Een minuut met een gemiddeld vermogen hieronder telt als stand-by, wat de stand ook is. Leeg: alleen stand-by als de warmtepomp uit staat."
+          }
+        },
+        "reconfigure_heat_pump_modes": {
+          "title": "Stand van de warmtepomp",
+          "description": "Hoe de integratie de stand van {name} bepaalt: koelen, verwarmen, overig of stand-by.",
+          "data": {
+            "climate_entities": "Klimaatapparaten",
+            "mode_sensor": "Modus-sensor",
+            "standby_power": "Stand-by-grens"
+          },
+          "data_description": {
+            "climate_entities": "Optioneel. De klimaatentiteiten van deze warmtepomp (bijvoorbeeld elke binnenunit). De integratie bepaalt welke stand actief is: koelen gaat voor verwarmen, verwarmen voor overig; stand-by alleen als alles uit staat. Ventileren, drogen en auto tellen als overig.",
+            "mode_sensor": "Optioneel. Een sensor of select met de stand als waarde (cool, heat, off, Koelen, Verwarmen, Standby). Ingevuld gaat hij voor de klimaatapparaten (die tellen zolang hij onbeschikbaar is). Zonder klimaatapparaten en modus-sensor telt alles als overig, behalve de minuten onder de stand-by-grens.",
+            "standby_power": "Optioneel. Een minuut met een gemiddeld vermogen hieronder telt als stand-by, wat de stand ook is. Leeg: alleen stand-by als de warmtepomp uit staat."
           }
         }
       }

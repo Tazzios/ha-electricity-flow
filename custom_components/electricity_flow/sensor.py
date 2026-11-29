@@ -26,6 +26,7 @@ from .const import (
     CONF_DIAGNOSTIC_SENSORS,
     CONSUMPTION_KEY,
     DOMAIN,
+    HOME_FLOWS,
     MODES,
     OUTPUT_KEYS,
     OUTPUT_PRECISION,
@@ -38,8 +39,8 @@ from .issues import TEMPLATE_PREFIX
 from .naming import (
     consumer_energy_entity_id,
     cost_entity_id,
+    device_energy_entity_id,
     energy_entity_id,
-    heat_pump_energy_entity_id,
     mode_cost_entity_id,
     mode_entity_id,
     mode_quarter_entity_id,
@@ -210,6 +211,8 @@ async def async_setup_entry(
             unit_sensors += _heat_pump_sensors(
                 engine, entry, unit, unit_dev, currency, diagnostic=diagnostic
             )
+        if unit.energy_sensors:
+            unit_sensors += _energy_sensors(engine, entry, unit, unit_dev)
         groups.append((unit_sensors, unit.id))
 
     # Remove the sensors that are not made any more
@@ -243,9 +246,8 @@ def _heat_pump_sensors(
 ) -> list[SensorEntity]:
     """Return the extra sensors of a heat pump.
 
-    Its mode, the costs per mode (when the house has costs), the kWh per mode
-    and in total for the day and month (an option of the heat pump) and, with
-    the diagnostic sensors, the kWh per mode in the current quarter.
+    Its mode, the costs per mode (when the house has costs) and, with the
+    diagnostic sensors, the kWh per mode in the current quarter.
     """
     sensors: list[SensorEntity] = [
         _with_entity_id(
@@ -263,14 +265,6 @@ def _heat_pump_sensors(
                 sensors.append(
                     _with_entity_id(sensor, mode_cost_entity_id(mode, period, unit.name))
                 )
-    if unit.energy_sensors:
-        for key in (TOTAL_KEY, *MODES):
-            for period in (PERIOD_DAY, PERIOD_MONTH):
-                energy = ElectricityFlowEnergySensor(engine, entry, key, period, device, unit.id)
-                energy._attr_translation_placeholders = {"name": unit.name}
-                sensors.append(
-                    _with_entity_id(energy, heat_pump_energy_entity_id(key, period, unit.name))
-                )
     if diagnostic:
         for mode in MODES:
             description = _period_sensor(mode, _mode_value_fn(unit.id, mode))
@@ -284,6 +278,48 @@ def _heat_pump_sensors(
                         {"name": unit.name},
                     ),
                     mode_quarter_entity_id(mode, unit.name),
+                )
+            )
+    return sensors
+
+
+def energy_keys(unit: Unit) -> list[str]:
+    """Return the keys of the kWh sensors of a device for the day and month.
+
+    A consumer: what it used ("total") and its share of every flow to home, a
+    heat pump also every mode. Another device: its flows.
+    """
+    if not unit.is_consumer:
+        return list(KIND_FLOWS[unit.kind])
+    modes = MODES if unit.kind == KIND_HEAT_PUMP else ()
+    return [TOTAL_KEY, *modes, *HOME_FLOWS]
+
+
+def _energy_sensors(
+    engine: ElectricityFlowEngine,
+    entry: ElectricityFlowConfigEntry,
+    unit: Unit,
+    device: DeviceInfo,
+) -> list[SensorEntity]:
+    """Return the kWh sensors of a device for today and this month."""
+    sensors: list[SensorEntity] = []
+    for key in energy_keys(unit):
+        if key == TOTAL_KEY:
+            translation_key = "total_energy"
+        elif key in MODES:
+            translation_key = f"heat_pump_{key}_energy"
+        elif unit.is_consumer:
+            translation_key = f"consumer_{key}_energy"
+        else:
+            translation_key = f"{key}_energy"
+        for period in (PERIOD_DAY, PERIOD_MONTH):
+            energy = ElectricityFlowEnergySensor(engine, entry, key, period, device, unit.id)
+            energy._attr_translation_key = f"{translation_key}_{period}"
+            energy._attr_translation_placeholders = {"name": unit.name}
+            sensors.append(
+                _with_entity_id(
+                    energy,
+                    device_energy_entity_id(key, period, unit.name, consumer=unit.is_consumer),
                 )
             )
     return sensors
@@ -556,7 +592,7 @@ class ElectricityFlowCostSensor(RestoreSensor):
 
 
 class ElectricityFlowEnergySensor(ElectricityFlowCostSensor):
-    """kWh of a heat pump (in total or in one mode), summed per day or month."""
+    """kWh of a device (a flow, a mode or what it used), summed per day or month."""
 
     _attr_device_class = SensorDeviceClass.ENERGY
     _attr_suggested_display_precision = OUTPUT_PRECISION
@@ -573,7 +609,6 @@ class ElectricityFlowEnergySensor(ElectricityFlowCostSensor):
     ) -> None:
         """Initialize the sensor: key is "total" or a mode."""
         super().__init__(engine, entry, key, period, "", device, unit_id)
-        self._attr_translation_key = f"heat_pump_{key}_energy_{period}"
         self._attr_unique_id = f"{entry.entry_id}_{unit_id}_{key}_energy_{period}"
         self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
 

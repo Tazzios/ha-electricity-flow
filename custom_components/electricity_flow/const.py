@@ -106,3 +106,7 @@ MODE_STANDBY: Final = "standby"
 MODES: Final = (MODE_COOLING, MODE_HEATING, MODE_OTHER, MODE_STANDBY)
 # An unavailable mode entity keeps its last mode this long, then it is "other"
 MODE_UNAVAILABLE_SECONDS: Final = 5 * 60
+# The climate entities of a heat pump: the integration tells the mode from them
+CONF_CLIMATE_ENTITIES: Final = "climate_entities"
+# Optional: a sensor or select whose state is the mode (wins over the climates)
+CONF_MODE_SENSOR: Final = "mode_sensor"

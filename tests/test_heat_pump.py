@@ -40,7 +40,7 @@ def _heat_pump(name: str = "Airco", **extra: Any):
     return device(
         "heat_pump",
         name,
-        {"consumer_sensors": ["sensor.airco"], "mode_entities": CLIMATES, **extra},
+        {"consumer_sensors": ["sensor.airco"], "climate_entities": CLIMATES, **extra},
     )
 
 
@@ -234,10 +234,10 @@ async def test_unavailable_mode_entity(hass: HomeAssistant, freezer: FrozenDateT
     assert hass.states.get("sensor.ef_airco_mode").state == "heating"
 
 
-async def test_add_and_change_heat_pump(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory
-) -> None:
-    entry = await _setup(hass, freezer, [])
+async def _add_heat_pump(
+    hass: HomeAssistant, entry: MockConfigEntry, first: dict[str, Any], second: dict[str, Any]
+) -> Any:
+    """Add a heat pump with the two pages of the form."""
     result = await hass.config_entries.subentries.async_init(
         (entry.entry_id, "device"), context={"source": SOURCE_USER}
     )
@@ -245,29 +245,41 @@ async def test_add_and_change_heat_pump(
         result["flow_id"], {"next_step_id": "heat_pump"}
     )
     assert result["step_id"] == "heat_pump"
-    result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"],
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], first)
+    assert result["step_id"] == "heat_pump_modes"
+    assert result["description_placeholders"] == {"name": first["name"]}
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], second)
+    await hass.async_block_till_done()
+    return result
+
+
+async def test_add_and_change_heat_pump(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = await _setup(hass, freezer, [])
+    result = await _add_heat_pump(
+        hass,
+        entry,
         {
             "name": "Airco",
             "consumer_sensors": "sensor.airco",
             "max_spread_minutes": 5,
-            "mode_entities": CLIMATES,
-            "standby_power": 30,
             "energy_sensors": True,
         },
+        {"climate_entities": CLIMATES, "standby_power": 30},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {
         "kind": "heat_pump",
         "consumer_sensors": ["sensor.airco"],
         "max_spread_minutes": 5,
-        "mode_entities": CLIMATES,
-        "standby_power": 30.0,
         "energy_sensors": True,
+        "climate_entities": CLIMATES,
+        "standby_power": 30.0,
     }
-    await hass.async_block_till_done()
     assert hass.states.get("sensor.ef_airco_mode").state == "heating"
     assert hass.states.get("sensor.ef_kwh_airco_heating_day") is not None
+    assert hass.states.get("sensor.ef_kwh_airco_solar_day") is not None
     assert hass.states.get("sensor.ef_price_rest_day") is not None
 
     pump = next(s for s in entry.subentries.values() if s.title == "Airco")
@@ -282,13 +294,16 @@ async def test_add_and_change_heat_pump(
             "name": "Airco",
             "consumer_sensors": "sensor.airco",
             "max_spread_minutes": 5,
-            "mode_entities": ["climate.woonkamer"],
             "energy_sensors": False,
         },
     )
+    assert result["step_id"] == "reconfigure_heat_pump_modes"
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"climate_entities": ["climate.woonkamer"]}
+    )
     assert result["reason"] == "reconfigure_successful"
     data = entry.subentries[pump.subentry_id].data
-    assert data["mode_entities"] == ["climate.woonkamer"]
+    assert data["climate_entities"] == ["climate.woonkamer"]
     assert "standby_power" not in data
     await hass.async_block_till_done()
     assert hass.states.get("sensor.ef_kwh_airco_heating_day") is None
@@ -297,26 +312,16 @@ async def test_add_and_change_heat_pump(
 async def test_heat_pump_without_mode_entities(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
-    """Without climate entities everything is other, below the stand-by power stand-by."""
+    """Without climate devices everything is other, below the stand-by power stand-by."""
     entry = await _setup(hass, freezer, [])
-    result = await hass.config_entries.subentries.async_init(
-        (entry.entry_id, "device"), context={"source": SOURCE_USER}
-    )
-    result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"next_step_id": "heat_pump"}
-    )
-    result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"],
-        {
-            "name": "Airco",
-            "consumer_sensors": "sensor.airco",
-            "standby_power": 100,
-            "energy_sensors": False,
-        },
+    result = await _add_heat_pump(
+        hass,
+        entry,
+        {"name": "Airco", "consumer_sensors": "sensor.airco", "energy_sensors": False},
+        {"standby_power": 100},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"]["mode_entities"] == []
-    await hass.async_block_till_done()
+    assert result["data"]["climate_entities"] == []
     assert hass.states.get("sensor.ef_airco_mode").state == "other"
 
     await _at(hass, freezer, 60)
@@ -327,3 +332,83 @@ async def test_heat_pump_without_mode_entities(
     await _set(hass, "sensor.airco", 1.001)
     assert _val(hass, "sensor.ef_output_airco_standby_kwh") == 0.001
     assert _val(hass, "sensor.ef_output_airco_other_kwh") == 1.0
+
+
+async def test_mode_sensor_wins_over_climates(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    hass.states.async_set("sensor.airco_mode", "Koelen")
+    await _setup(hass, freezer, [_heat_pump(mode_sensor="sensor.airco_mode")])
+    # The climates say heating, the mode sensor cooling
+    assert hass.states.get("sensor.ef_airco_mode").state == "cooling"
+    await _climate(hass, "sensor.airco_mode", "Standby")
+    assert hass.states.get("sensor.ef_airco_mode").state == "standby"
+    # Unavailable for longer than 5 minutes: the climates count again
+    await _climate(hass, "sensor.airco_mode", "unavailable")
+    await _at(hass, freezer, 5 * 60 + 2)
+    assert hass.states.get("sensor.ef_airco_mode").state == "heating"
+
+
+async def test_mode_entities_of_a_test_version(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """A test version kept the climates and the mode sensor in one list."""
+    hass.states.async_set("sensor.airco_mode", "Koelen")
+    pump = device(
+        "heat_pump",
+        "Airco",
+        {"consumer_sensors": ["sensor.airco"], "mode_entities": ["climate.woonkamer"]},
+    )
+    await _setup(hass, freezer, [pump])
+    assert hass.states.get("sensor.ef_airco_mode").state == "heating"
+
+
+async def test_energy_sensors_of_other_devices(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """The kWh per day and month is an option of every device."""
+    solar = {**SOLAR, "energy_sensors": True}
+    consumer = device(
+        "consumer", "Laadpaal", {"consumer_sensors": ["sensor.charger"], "energy_sensors": True}
+    )
+    hass.states.async_set("sensor.charger", 0, KWH)
+    await _at(hass, freezer, 0)
+    hass.states.async_set("sensor.p1_import", 100, KWH)
+    hass.states.async_set("sensor.p1_export", 50, KWH)
+    hass.states.async_set("sensor.solar", 10, KWH)
+    hass.states.async_set("sensor.price", 0.30, PRICE)
+    hass.states.async_set("sensor.solar_value", 0.10, PRICE)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=3,
+        data={},
+        options={},
+        subentries_data=[
+            device("grid", "Grid", GRID),
+            device("solar", "Zon", solar),
+            consumer,
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    # Not for the grid: its option is off
+    assert hass.states.get("sensor.ef_kwh_grid_grid_home_day") is None
+
+    await _at(hass, freezer, 60)
+    await _set(hass, "sensor.solar", 11)
+    await _set(hass, "sensor.p1_import", 101)
+    await _set(hass, "sensor.p1_export", 50)
+    await _set(hass, "sensor.charger", 1)
+    await _at(hass, freezer, 15 * 60)
+    assert _val(hass, "sensor.ef_kwh_zon_solar_home_day") == 1.0
+    assert _val(hass, "sensor.ef_kwh_zon_solar_grid_month") == 0.0
+    assert hass.states.get("sensor.ef_kwh_zon_solar_home_day").name == "Zon Day kWh – Solar to home"
+    # The charger: half of the house, with the same mix
+    assert _val(hass, "sensor.ef_kwh_laadpaal_day") == 1.0
+    assert _val(hass, "sensor.ef_kwh_laadpaal_solar_day") == 0.5
+    assert _val(hass, "sensor.ef_kwh_laadpaal_grid_day") == 0.5
+    assert (
+        hass.states.get("sensor.ef_kwh_laadpaal_grid_day").name
+        == "Laadpaal Day kWh – Grid to Laadpaal"
+    )

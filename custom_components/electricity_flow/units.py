@@ -29,12 +29,14 @@ from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from .const import (
     CONF_BATTERY_CHARGE_SENSORS,
     CONF_BATTERY_DISCHARGE_SENSORS,
+    CONF_CLIMATE_ENTITIES,
     CONF_CONSUMER_SENSORS,
     CONF_ENERGY_SENSORS,
     CONF_GRID_EXPORT_SENSOR,
     CONF_GRID_IMPORT_SENSOR,
     CONF_MAX_SPREAD_MINUTES,
     CONF_MODE_ENTITIES,
+    CONF_MODE_SENSOR,
     CONF_SOLAR_SENSORS,
     CONF_STANDBY_POWER,
     CONSUMPTION_KEY,
@@ -108,11 +110,18 @@ class Unit:
     spread_seconds: int = DEFAULT_SPREAD_MINUTES * 60
     # flow key -> price source (entity id or "template:" + template)
     prices: dict[str, str] = field(default_factory=dict)
-    # A heat pump: the entities that tell its mode, the stand-by power (W)
-    # and whether it has kWh sensors per mode for the day and month
-    mode_entities: tuple[str, ...] = ()
+    # A heat pump: its climate entities, an optional mode sensor (wins over
+    # the climates) and the stand-by power (W)
+    climate_entities: tuple[str, ...] = ()
+    mode_sensor: str | None = None
     standby_power: float | None = None
+    # kWh sensors of the device for the day and month
     energy_sensors: bool = False
+
+    @property
+    def mode_entities(self) -> tuple[str, ...]:
+        """Return all entities that tell the mode of a heat pump."""
+        return (*self.climate_entities, *((self.mode_sensor,) if self.mode_sensor else ()))
 
     @property
     def is_consumer(self) -> bool:
@@ -155,6 +164,23 @@ def parse_standby_power(value: Any) -> float | None:
     return power if power > 0 else None
 
 
+def mode_settings(data: Any) -> tuple[list[str], str | None]:
+    """Return the climate entities and the mode sensor of a heat pump.
+
+    A test version kept them in one list (mode_entities): the climates there
+    are the climate entities, the first other entity the mode sensor.
+    """
+    climates = list(data.get(CONF_CLIMATE_ENTITIES) or [])
+    sensor = data.get(CONF_MODE_SENSOR) or None
+    for entity_id in data.get(CONF_MODE_ENTITIES) or []:
+        if entity_id.startswith("climate."):
+            if entity_id not in climates:
+                climates.append(entity_id)
+        elif sensor is None:
+            sensor = entity_id
+    return climates, sensor
+
+
 def unit_from_subentry(subentry: ConfigSubentry) -> Unit | None:
     """Return the unit of a sub-entry (None for an unknown kind)."""
     data = subentry.data
@@ -171,7 +197,8 @@ def unit_from_subentry(subentry: ConfigSubentry) -> Unit | None:
         consumption=tuple(data.get(CONF_CONSUMER_SENSORS, [])),
         spread_seconds=spread_minutes(data.get(CONF_MAX_SPREAD_MINUTES)) * 60,
         prices=prices_from_config(dict(data), KIND_PRICED_FLOWS[kind]),
-        mode_entities=tuple(data.get(CONF_MODE_ENTITIES, [])),
+        climate_entities=tuple(mode_settings(data)[0]),
+        mode_sensor=mode_settings(data)[1],
         standby_power=parse_standby_power(data.get(CONF_STANDBY_POWER)),
         energy_sensors=bool(data.get(CONF_ENERGY_SENSORS, False)),
     )

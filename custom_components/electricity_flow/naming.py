@@ -72,13 +72,23 @@ def mode_cost_entity_id(mode: str, period: str, device_name: str) -> str:
     return f"sensor.ef_price_{device_slug(device_name)}_{mode}_{period}"
 
 
-def heat_pump_energy_entity_id(key: str, period: str, device_name: str) -> str:
-    """Return the entity id of the kWh of a day or month of a heat pump.
+def device_energy_entity_id(
+    key: str, period: str, device_name: str, *, consumer: bool = False
+) -> str:
+    """Return the entity id of the kWh of a day or month of a device.
 
-    sensor.ef_kwh_<name>_<period> for all modes (key "total"), else
-    sensor.ef_kwh_<name>_<mode>_<period>.
+    sensor.ef_kwh_<name>_<period> for what a consumer or heat pump used (key
+    "total"), sensor.ef_kwh_<name>_<mode>_<period> for a mode of a heat pump,
+    sensor.ef_kwh_<name>_<flow>_<period> for a flow, for example
+    sensor.ef_kwh_marstek_battery_home_day, and for a consumer its share of a
+    flow to home: sensor.ef_kwh_<name>_solar_day (also battery and grid).
     """
-    part = "" if key == "total" else f"_{key}"
+    if key == "total":
+        part = ""
+    elif consumer and key in _CONSUMER_SOURCE:
+        part = f"_{_CONSUMER_SOURCE[key]}"
+    else:
+        part = f"_{_SHORT.get(key, key)}"
     return f"sensor.ef_kwh_{device_slug(device_name)}{part}_{period}"
 
 
