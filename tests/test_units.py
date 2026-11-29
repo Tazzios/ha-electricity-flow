@@ -168,7 +168,7 @@ async def test_flows_and_costs_per_unit(
     assert hass.states.get("sensor.ef_accu_a_price_grid_battery_day") is None
     # The grid has no prices, but solar to grid is subtracted from its total
     assert hass.states.get("sensor.ef_net_price_grid_home_day") is None
-    assert round(_val(hass, "sensor.ef_net_price_total_day"), 5) == -0.05
+    assert round(_val(hass, "sensor.ef_price_net_day"), 5) == -0.05
 
     assert await hass.config_entries.async_unload(entry.entry_id)
 
@@ -299,12 +299,12 @@ async def test_device_totals(hass: HomeAssistant, freezer: FrozenDateTimeFactory
 
     # Charging A: 0.5 x 0.2 (solar) + 1.0 x 0.3 (grid) = 0.4, only in its total
     assert hass.states.get("sensor.ef_accu_a_price_grid_battery_day") is None
-    assert round(_val(hass, "sensor.ef_accu_a_price_total_day"), 5) == -0.4
-    assert _val(hass, "sensor.ef_accu_b_price_total_day") == 0
+    assert round(_val(hass, "sensor.ef_price_accu_a_day"), 5) == -0.4
+    assert _val(hass, "sensor.ef_price_accu_b_day") == 0
     # East delivered 0.5 home and 0.5 to the battery at 0.2
-    assert round(_val(hass, "sensor.ef_zon_oost_price_total_day"), 5) == 0.2
+    assert round(_val(hass, "sensor.ef_price_zon_oost_day"), 5) == 0.2
     # The grid delivered 1.0 to the battery at 0.3
-    assert round(_val(hass, "sensor.ef_net_price_total_day"), 5) == 0.3
+    assert round(_val(hass, "sensor.ef_price_net_day"), 5) == 0.3
     # The house: 0.5 solar at 0.2
     assert round(_val(hass, "sensor.ef_price_house_day"), 5) == 0.1
 
@@ -315,9 +315,9 @@ async def test_device_totals(hass: HomeAssistant, freezer: FrozenDateTimeFactory
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     # 0.6 x 0.4 + 0.4 x 0.1 = 0.28 back: the total goes up again
-    assert round(_val(hass, "sensor.ef_accu_a_price_total_day"), 5) == -0.12
+    assert round(_val(hass, "sensor.ef_price_accu_a_day"), 5) == -0.12
     # The grid total goes down by the export of the battery (0.4 x 0.1)
-    assert round(_val(hass, "sensor.ef_net_price_total_day"), 5) == 0.26
+    assert round(_val(hass, "sensor.ef_price_net_day"), 5) == 0.26
     assert round(_val(hass, "sensor.ef_price_house_day"), 5) == 0.34
 
 
@@ -333,7 +333,7 @@ async def test_add_change_and_remove_device(hass: HomeAssistant) -> None:
     )
     assert result["type"] is FlowResultType.MENU
     # The grid is already there, so it is not offered again
-    assert result["menu_options"] == ["solar", "battery"]
+    assert result["menu_options"] == ["solar", "battery", "consumer"]
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"next_step_id": "battery"}
     )

@@ -91,10 +91,31 @@
         "name": "Maand {currency} – Zon naar huis"
       },
       "total_cost_day": {
-        "name": "Dag {currency} – Totaal"
+        "name": "Dag {currency} – {name}"
       },
       "total_cost_month": {
-        "name": "Maand {currency} – Totaal"
+        "name": "Maand {currency} – {name}"
+      },
+      "rest": {
+        "name": "kWh kwartier – Overig huis"
+      },
+      "rest_cost_day": {
+        "name": "Dag {currency} – Overig huis"
+      },
+      "rest_cost_month": {
+        "name": "Maand {currency} – Overig huis"
+      },
+      "consumer_solar_to_home": {
+        "name": "kWh kwartier – Zon naar {name}"
+      },
+      "consumer_battery_to_home": {
+        "name": "kWh kwartier – Batterij naar {name}"
+      },
+      "consumer_grid_to_home": {
+        "name": "kWh kwartier – Net naar {name}"
+      },
+      "consumer_consumption": {
+        "name": "kWh kwartier – {name}"
       }
     }
   },
@@ -135,6 +156,10 @@
     "price_currency": {
       "title": "Prijs {entity} is in een andere valuta",
       "description": "De prijsentiteit {entity} is in {currency}, maar Home Assistant gebruikt {expected}. Electricity Flow rekent geen valuta om, dus de kostensensoren zouden een verkeerd bedrag tonen.\n\nGebruik een prijs in {expected}, of verander de valuta in **Instellingen → Systeem → Algemeen**."
+    },
+    "consumer_too_high": {
+      "title": "Meter van {name} meet meer dan het huis verbruikt",
+      "description": "Gisteren mat de meter van de verbruiker {name} {percent}% meer dan er in het verbruik van het huis paste. Dat deel wordt niet meegeteld voor {name}, en Overig huis is in die minuten 0.\n\nControleer of de meter een apparaat in huis meet (achter de netmeter), of hij niet ook voor het net, een zonneset of een accu is gekozen, en of hij vaak genoeg bijwerkt. Kies voor een meter die traag bijwerkt bij **Maximale spreiding** ongeveer de tijd tussen twee updates, via de verbruiker in **Instellingen → Apparaten en diensten → Electricity Flow**. Deze melding verdwijnt na een dag zonder dit probleem."
     }
   },
   "config_subentries": {
@@ -147,7 +172,7 @@
       "abort": {
         "reconfigure_successful": "Het apparaat is gewijzigd.",
         "grid_already_added": "Het net is al toegevoegd. Wijzig het via het menu van het apparaat Net.",
-        "house_nothing_to_change": "Huis heeft geen instellingen. De kosten van Huis komen uit de prijzen bij Net, je zonnesets en accu's."
+        "house_nothing_to_change": "Huis heeft geen instellingen. De kosten van Huis komen uit de prijzen bij Net, je zonnesets en accu's. Voeg een verbruiker toe voor een apparaat in huis met een eigen meter."
       },
       "error": {
         "name_required": "Vul een naam in.",
@@ -169,7 +194,8 @@
           "menu_options": {
             "grid": "Netaansluiting",
             "solar": "Zonnepanelenset",
-            "battery": "Accu"
+            "battery": "Accu",
+            "consumer": "Verbruiker (in huis)"
           }
         },
         "grid": {
@@ -302,6 +328,34 @@
             "price_template_battery_to_home": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
             "price_battery_to_grid": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
             "price_template_battery_to_grid": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh."
+          }
+        },
+        "consumer": {
+          "title": "Verbruiker toevoegen",
+          "description": "Een apparaat in huis met een eigen energiemeter, bijvoorbeeld een laadpaal of warmtepomp. Elke minuut krijgt het zijn deel van het huisverbruik, met dezelfde mix van zon, accu en net als het huis, en de kosten tegen de prijzen van die bronnen. Wat de verbruikers niet meten, is Overig huis.",
+          "data": {
+            "name": "Naam",
+            "consumer_sensors": "Energiemeter",
+            "max_spread_minutes": "Maximale spreiding"
+          },
+          "data_description": {
+            "name": "Bijvoorbeeld \"Laadpaal\". Wordt gebruikt in de naam van het apparaat en de sensoren.",
+            "consumer_sensors": "Oplopende energiesensor (Wh, kWh of MWh) van dit apparaat. Een dagteller mag ook.",
+            "max_spread_minutes": "Een meting wordt verdeeld over de tijd sinds de vorige, maar over hoogstens zoveel minuten. Standaard 5. Kies voor een meter die traag bijwerkt ongeveer de tijd tussen twee updates (bijvoorbeeld 10 bij elke 10 minuten). Te hoog verdeelt het verbruik na een stilstand ook over die stilstand."
+          }
+        },
+        "reconfigure_consumer": {
+          "title": "Verbruiker wijzigen",
+          "description": "Een apparaat in huis met een eigen energiemeter, bijvoorbeeld een laadpaal of warmtepomp. Elke minuut krijgt het zijn deel van het huisverbruik, met dezelfde mix van zon, accu en net als het huis, en de kosten tegen de prijzen van die bronnen. Wat de verbruikers niet meten, is Overig huis.",
+          "data": {
+            "name": "Naam",
+            "consumer_sensors": "Energiemeter",
+            "max_spread_minutes": "Maximale spreiding"
+          },
+          "data_description": {
+            "name": "Bijvoorbeeld \"Laadpaal\". Wordt gebruikt in de naam van het apparaat en de sensoren.",
+            "consumer_sensors": "Oplopende energiesensor (Wh, kWh of MWh) van dit apparaat. Een dagteller mag ook.",
+            "max_spread_minutes": "Een meting wordt verdeeld over de tijd sinds de vorige, maar over hoogstens zoveel minuten. Standaard 5. Kies voor een meter die traag bijwerkt ongeveer de tijd tussen twee updates (bijvoorbeeld 10 bij elke 10 minuten). Te hoog verdeelt het verbruik na een stilstand ook over die stilstand."
           }
         }
       }

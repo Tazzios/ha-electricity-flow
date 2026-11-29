@@ -14,6 +14,8 @@ Issues:
   longer than UNUSABLE_GRACE (the last valid price is used meanwhile).
 - price_invalid_unit: a price entity is not a price per kWh/MWh/Wh.
 - price_currency: a price entity is in another currency than Home Assistant.
+- consumer_too_high: the meter of a consumer measured clearly more than the
+  house used during a whole day (checked at midnight).
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ ISSUE_SOURCE_INVALID_UNIT = "source_invalid_unit"
 ISSUE_PRICE_UNAVAILABLE = "price_unavailable"
 ISSUE_PRICE_INVALID_UNIT = "price_invalid_unit"
 ISSUE_PRICE_CURRENCY = "price_currency"
+ISSUE_CONSUMER_TOO_HIGH = "consumer_too_high"
 
 TEMPLATE_PREFIX = "template:"
 # Longest piece of a template shown in an issue
@@ -144,6 +147,16 @@ class IssueTracker:
             entity_id,
             wrong,
             {"entity": entity_id, "currency": str(currency), "expected": str(expected)},
+        )
+
+    @callback
+    def consumer_too_high(self, consumer_id: str, name: str, percent: int | None) -> None:
+        """Report a consumer that measured percent more than fitted in the house (None: fine)."""
+        self._set(
+            ISSUE_CONSUMER_TOO_HIGH,
+            consumer_id,
+            percent is not None,
+            {"name": name, "percent": str(percent)},
         )
 
     @callback

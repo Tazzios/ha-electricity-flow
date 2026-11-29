@@ -1,8 +1,9 @@
 """Config flow for the Electricity Flow integration.
 
-Like ha-power-insight: the grid, every solar set and every battery are added
-one at a time with "Add device" on the integration page (config sub-entries)
-and changed or removed with their own menu there. The integration itself only
+Like ha-power-insight: the grid, every solar set, every battery and every
+consumer in the house are added one at a time with "Add device" on the
+integration page (config sub-entries) and changed or removed with their own
+menu there. The integration itself only
 has the choice for the diagnostic sensors (also with Configure).
 
 Every flow has an optional price at its source (the device it comes from): a
@@ -36,7 +37,10 @@ from .const import (
     CONF_DIAGNOSTIC_SENSORS,
     CONF_GRID_EXPORT_SENSOR,
     CONF_GRID_IMPORT_SENSOR,
+    CONF_MAX_SPREAD_MINUTES,
+    DEFAULT_SPREAD_MINUTES,
     DOMAIN,
+    MAX_SPREAD_MINUTES_LIMIT,
     price_option,
     price_template_option,
 )
@@ -45,6 +49,7 @@ from .engine import UNIT_TO_KWH
 from .units import (
     CONF_KIND,
     KIND_BATTERY,
+    KIND_CONSUMER,
     KIND_GRID,
     KIND_HOUSE,
     KIND_METERS,
@@ -52,6 +57,7 @@ from .units import (
     KIND_SOLAR,
     SUBENTRY_TYPE,
     grid_subentry,
+    spread_minutes,
 )
 
 PRICE_DOMAINS = ("sensor", "input_number", "number")
@@ -262,15 +268,33 @@ def _device_schema(hass: HomeAssistant, kind: str, defaults: dict[str, Any]) -> 
         fields[
             vol.Required(CONF_NAME, description={"suggested_value": defaults.get(CONF_NAME)})
         ] = selector.TextSelector()
-    if kind in (KIND_SOLAR, KIND_BATTERY):
+    if kind in (KIND_SOLAR, KIND_BATTERY, KIND_CONSUMER):
         # One meter per field (stored as a list of one)
         for key in KIND_METERS[kind]:
             current = _single(defaults.get(key))
             fields[vol.Optional(key, description={"suggested_value": current})] = meter_selector(
                 hass, current, multiple=False
             )
+    if kind == KIND_CONSUMER:
+        fields[
+            vol.Required(
+                CONF_MAX_SPREAD_MINUTES,
+                default=spread_minutes(defaults.get(CONF_MAX_SPREAD_MINUTES)),
+            )
+        ] = SPREAD_SELECTOR
     fields.update(_price_fields(hass, KIND_PRICED_FLOWS[kind], defaults))
     return vol.Schema(fields)
+
+
+SPREAD_SELECTOR = selector.NumberSelector(
+    selector.NumberSelectorConfig(
+        min=1,
+        max=MAX_SPREAD_MINUTES_LIMIT,
+        step=1,
+        mode=selector.NumberSelectorMode.BOX,
+        unit_of_measurement="min",
+    )
+)
 
 
 def _single(value: Any) -> str | None:
@@ -281,11 +305,11 @@ def _single(value: Any) -> str | None:
 
 
 class DeviceSubentryFlow(ConfigSubentryFlow):
-    """Add or change the grid, a solar set or a battery."""
+    """Add or change the grid, a solar set, a battery or a consumer."""
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Choose what to add (the grid only once)."""
-        options = [KIND_SOLAR, KIND_BATTERY]
+        options = [KIND_SOLAR, KIND_BATTERY, KIND_CONSUMER]
         if grid_subentry(self._get_entry()) is None:
             options.insert(0, KIND_GRID)
         return self.async_show_menu(step_id="user", menu_options=options)
@@ -307,6 +331,12 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Add a battery."""
         return await self._async_device_form(KIND_BATTERY, user_input)
+
+    async def async_step_consumer(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Add a consumer in the house (a car charger, a heat pump)."""
+        return await self._async_device_form(KIND_CONSUMER, user_input)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -339,6 +369,12 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
         """Form of a battery when it is changed."""
+        return await self.async_step_reconfigure(user_input)
+
+    async def async_step_reconfigure_consumer(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Form of a consumer when it is changed."""
         return await self.async_step_reconfigure(user_input)
 
     @property
@@ -405,6 +441,10 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
                         for key in KIND_METERS[kind]
                     },
                 }
+                if kind == KIND_CONSUMER:
+                    values[CONF_MAX_SPREAD_MINUTES] = spread_minutes(
+                        flat.get(CONF_MAX_SPREAD_MINUTES, DEFAULT_SPREAD_MINUTES)
+                    )
             errors = {
                 **self._validate(kind, values),
                 **_validate_prices(self.hass, KIND_PRICED_FLOWS[kind], prices),

@@ -91,10 +91,31 @@
         "name": "Month {currency} – Solar to home"
       },
       "total_cost_day": {
-        "name": "Day {currency} – Total"
+        "name": "Day {currency} – {name}"
       },
       "total_cost_month": {
-        "name": "Month {currency} – Total"
+        "name": "Month {currency} – {name}"
+      },
+      "rest": {
+        "name": "kWh quarter – Rest of house"
+      },
+      "rest_cost_day": {
+        "name": "Day {currency} – Rest of house"
+      },
+      "rest_cost_month": {
+        "name": "Month {currency} – Rest of house"
+      },
+      "consumer_solar_to_home": {
+        "name": "kWh quarter – Solar to {name}"
+      },
+      "consumer_battery_to_home": {
+        "name": "kWh quarter – Battery to {name}"
+      },
+      "consumer_grid_to_home": {
+        "name": "kWh quarter – Grid to {name}"
+      },
+      "consumer_consumption": {
+        "name": "kWh quarter – {name}"
       }
     }
   },
@@ -135,6 +156,10 @@
     "price_currency": {
       "title": "Price {entity} is in another currency",
       "description": "The price entity {entity} is in {currency}, but Home Assistant uses {expected}. Electricity Flow does not convert currencies, so the cost sensors would show the wrong amount.\n\nUse a price in {expected}, or change the currency in **Settings → System → General**."
+    },
+    "consumer_too_high": {
+      "title": "Meter of {name} measures more than the house uses",
+      "description": "Yesterday the meter of the consumer {name} measured {percent}% more than fitted in the consumption of the house. That part is not counted for {name}, and the rest of the house is 0 in those minutes.\n\nCheck that the meter measures a device in the house (behind the grid meter), that it is not also used for the grid, a solar set or a battery, and that it updates often enough. For a meter that updates slowly, set **Maximum spread** to about the time between two updates, via the consumer in **Settings → Devices & services → Electricity Flow**. This issue disappears after a day without this problem."
     }
   },
   "config_subentries": {
@@ -147,7 +172,7 @@
       "abort": {
         "reconfigure_successful": "The device has been changed.",
         "grid_already_added": "The grid has already been added. Change it with the menu of the grid device.",
-        "house_nothing_to_change": "The house has no settings. Its costs come from the prices on the grid, your solar sets and batteries."
+        "house_nothing_to_change": "The House has no settings. The costs of the House come from the prices on the Grid, your solar sets and batteries. Add a consumer for a device in the house with its own meter."
       },
       "error": {
         "name_required": "Enter a name.",
@@ -169,7 +194,8 @@
           "menu_options": {
             "grid": "Grid connection",
             "solar": "Solar set",
-            "battery": "Battery"
+            "battery": "Battery",
+            "consumer": "Consumer (in the house)"
           }
         },
         "grid": {
@@ -302,6 +328,34 @@
             "price_template_battery_to_home": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
             "price_battery_to_grid": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
             "price_template_battery_to_grid": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh."
+          }
+        },
+        "consumer": {
+          "title": "Add consumer",
+          "description": "A device in the house with its own energy meter, for example a car charger or a heat pump. Every minute it gets its share of the house consumption, with the same mix of solar, battery and grid as the house, and the costs at the prices of those sources. What the consumers do not measure is the rest of the house.",
+          "data": {
+            "name": "Name",
+            "consumer_sensors": "Energy meter",
+            "max_spread_minutes": "Maximum spread"
+          },
+          "data_description": {
+            "name": "For example \"Car charger\". Used in the name of the device and the sensors.",
+            "consumer_sensors": "Increasing energy sensor (Wh, kWh or MWh) of this device. A daily counter is fine too.",
+            "max_spread_minutes": "A reading is spread over the time since the previous one, but at most this many minutes. Default 5. For a meter that updates slowly, choose about the time between two updates (for example 10 for every 10 minutes). Too high spreads the use after a standstill over the standstill."
+          }
+        },
+        "reconfigure_consumer": {
+          "title": "Change consumer",
+          "description": "A device in the house with its own energy meter, for example a car charger or a heat pump. Every minute it gets its share of the house consumption, with the same mix of solar, battery and grid as the house, and the costs at the prices of those sources. What the consumers do not measure is the rest of the house.",
+          "data": {
+            "name": "Name",
+            "consumer_sensors": "Energy meter",
+            "max_spread_minutes": "Maximum spread"
+          },
+          "data_description": {
+            "name": "For example \"Car charger\". Used in the name of the device and the sensors.",
+            "consumer_sensors": "Increasing energy sensor (Wh, kWh or MWh) of this device. A daily counter is fine too.",
+            "max_spread_minutes": "A reading is spread over the time since the previous one, but at most this many minutes. Default 5. For a meter that updates slowly, choose about the time between two updates (for example 10 for every 10 minutes). Too high spreads the use after a standstill over the standstill."
           }
         }
       }

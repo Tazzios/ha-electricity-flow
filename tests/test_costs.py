@@ -148,12 +148,14 @@ async def test_price_forms(hass: HomeAssistant) -> None:
             if s.startswith(prefix) and s.endswith("_day")
         }
 
-    # The main device only has the house, every flow is on its source
-    assert cost_sensors("sensor.ef_price_") == {"house"}
-    assert cost_sensors("sensor.ef_grid_price_") == {"grid_home", "grid_battery", "total"}
-    assert cost_sensors("sensor.ef_zon_price_") == {"solar_grid", "solar_battery", "total"}
+    # The house and the totals of the devices (named after them), every flow
+    # is on its source
+    assert cost_sensors("sensor.ef_price_") == {"house", "grid", "zon", "battery"}
+    assert cost_sensors("sensor.ef_grid_price_") == {"grid_home", "grid_battery"}
+    assert cost_sensors("sensor.ef_zon_price_") == {"solar_grid", "solar_battery"}
     # Charging the battery is in its total, not again as its own sensor
-    assert cost_sensors("sensor.ef_battery_price_") == {"battery_home", "total"}
+    assert cost_sensors("sensor.ef_battery_price_") == {"battery_home"}
+    assert hass.states.get("sensor.ef_price_zon_day").name == "Zon Day € – Zon"
     assert (
         hass.states.get("sensor.ef_zon_price_solar_grid_day").attributes["price_template"]
         == "{{ 0.1 }}"
@@ -255,7 +257,7 @@ async def test_costs_per_quarter_day_and_month(
     assert attrs["last_quarter_kwh"] == 1.0
     assert attrs["last_quarter_price"] == 0.3
     assert attrs["price_entity"] == "sensor.price"
-    assert _val(hass, "sensor.ef_grid_price_total_day") == 0.3
+    assert _val(hass, "sensor.ef_price_grid_day") == 0.3
     assert _val(hass, "sensor.ef_price_house_day") == 0.3
     # Solar to grid has a price but no energy this quarter
     assert _val(hass, "sensor.ef_solar_price_solar_grid_day") == 0
@@ -279,8 +281,8 @@ async def test_costs_per_quarter_day_and_month(
     assert _val(hass, "sensor.ef_solar_price_solar_grid_day") == 0.001
     assert _val(hass, day) == 0
     # The total of the grid: what it delivered minus what was fed back
-    assert _val(hass, "sensor.ef_grid_price_total_day") == -0.001
-    assert _val(hass, "sensor.ef_solar_price_total_day") == 0.001
+    assert _val(hass, "sensor.ef_price_grid_day") == -0.001
+    assert _val(hass, "sensor.ef_price_solar_day") == 0.001
 
 
 async def test_unavailable_price_uses_last_known(

@@ -59,7 +59,7 @@ async def test_config_flow(hass: HomeAssistant) -> None:
     result = await hass.config_entries.subentries.async_init(
         (entry.entry_id, "device"), context={"source": config_entries.SOURCE_USER}
     )
-    assert result["menu_options"] == ["grid", "solar", "battery"]
+    assert result["menu_options"] == ["grid", "solar", "battery", "consumer"]
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"next_step_id": "grid"}
     )
@@ -78,7 +78,7 @@ async def test_config_flow(hass: HomeAssistant) -> None:
     result = await hass.config_entries.subentries.async_init(
         (entry.entry_id, "device"), context={"source": config_entries.SOURCE_USER}
     )
-    assert result["menu_options"] == ["solar", "battery"]
+    assert result["menu_options"] == ["solar", "battery", "consumer"]
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"next_step_id": "solar"}
     )
@@ -96,7 +96,7 @@ async def test_config_flow(hass: HomeAssistant) -> None:
     assert hass.states.get("sensor.ef_dak_output_solar_home_kwh") is not None
     assert hass.states.get("sensor.ef_grid_output_grid_home_kwh") is not None
     assert hass.states.get("sensor.ef_grid_price_grid_home_day") is not None
-    assert hass.states.get("sensor.ef_grid_price_total_day") is not None
+    assert hass.states.get("sensor.ef_price_grid_day") is not None
     assert hass.states.get("sensor.ef_price_house_day") is not None
 
     # Without the diagnostic sensors only the cost sensors remain

@@ -22,12 +22,25 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import ElectricityFlowConfigEntry
-from .const import CONF_DIAGNOSTIC_SENSORS, DOMAIN, OUTPUT_KEYS, OUTPUT_PRECISION, TOTAL_KEY
+from .const import (
+    CONF_DIAGNOSTIC_SENSORS,
+    CONSUMPTION_KEY,
+    DOMAIN,
+    OUTPUT_KEYS,
+    OUTPUT_PRECISION,
+    REST_KEY,
+    TOTAL_KEY,
+)
 from .cost import QuarterBooking, day_start, month_start
 from .engine import ElectricityFlowEngine
 from .issues import TEMPLATE_PREFIX
-from .naming import cost_entity_id, energy_entity_id
-from .units import KIND_FLOWS, Unit, house_subentry
+from .naming import (
+    consumer_energy_entity_id,
+    cost_entity_id,
+    energy_entity_id,
+    total_entity_id,
+)
+from .units import KIND_CONSUMER, KIND_FLOWS, Unit, house_subentry
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -63,7 +76,17 @@ def _result_fn(key: str) -> Callable[[ElectricityFlowEngine], float]:
 OUTPUT_SENSORS: tuple[ElectricityFlowSensorDescription, ...] = tuple(
     _period_sensor(key, _result_fn(key)) for key in OUTPUT_KEYS
 )
-_OUTPUTS_BY_KEY = {description.key: description for description in OUTPUT_SENSORS}
+# What a consumer used, and the rest of the house (not measured by a consumer)
+CONSUMPTION_SENSOR = _period_sensor(
+    CONSUMPTION_KEY,
+    lambda engine: 0.0,
+)
+REST_SENSOR = _period_sensor(
+    REST_KEY, lambda engine: float(engine.rest_result.get(CONSUMPTION_KEY, 0.0))
+)
+_OUTPUTS_BY_KEY = {
+    description.key: description for description in (*OUTPUT_SENSORS, CONSUMPTION_SENSOR)
+}
 
 
 def subentry_device(entry: ElectricityFlowConfigEntry, subentry_id: str, name: str) -> DeviceInfo:
@@ -90,11 +113,24 @@ def _unit_value_fn(unit_id: str, key: str) -> Callable[[ElectricityFlowEngine], 
 
 
 def unit_descriptions(unit: Unit) -> list[ElectricityFlowSensorDescription]:
-    """Return the flow sensors of a device."""
+    """Return the flow sensors of a device.
+
+    The flows of a consumer are named after it ("Solar to <name>", "<name>").
+    """
     return [
-        replace(_OUTPUTS_BY_KEY[key], value_fn=_unit_value_fn(unit.id, key))
+        replace(
+            _OUTPUTS_BY_KEY[key],
+            value_fn=_unit_value_fn(unit.id, key),
+            translation_key=f"consumer_{key}" if unit.kind == KIND_CONSUMER else key,
+        )
         for key in KIND_FLOWS[unit.kind]
     ]
+
+
+def _unit_energy_entity_id(unit: Unit, key: str) -> str:
+    if unit.kind == KIND_CONSUMER:
+        return consumer_energy_entity_id(key, unit.name)
+    return energy_entity_id(key, unit.name)
 
 
 async def async_setup_entry(
@@ -125,7 +161,7 @@ async def async_setup_entry(
                 ),
                 energy_entity_id(description.key),
             )
-            for description in OUTPUT_SENSORS
+            for description in (*OUTPUT_SENSORS, *((REST_SENSOR,) if engine.consumers else ()))
         ]
     sensors += _cost_sensors(
         engine,
@@ -139,7 +175,7 @@ async def async_setup_entry(
     )
     groups.append((sensors, house_id or None))
 
-    # The grid, every solar set and every battery is a sub-entry with its own device
+    # The grid, every solar set, battery and consumer is a sub-entry with its own device
     for unit in engine.units:
         unit_dev = unit_device(entry, unit)
         unit_sensors: list[SensorEntity] = []
@@ -151,8 +187,13 @@ async def async_setup_entry(
                         f"{entry.entry_id}_{unit.id}_{description.key}",
                         unit_dev,
                         description,
+                        {"name": unit.name},
                     ),
-                    energy_entity_id(description.key, unit.name),
+                    _unit_energy_entity_id(unit, description.key),
+                    # The entity id of version 0.12.0
+                    energy_entity_id(description.key, unit.name)
+                    if unit.kind == KIND_CONSUMER
+                    else None,
                 )
                 for description in unit_descriptions(unit)
             ]
@@ -165,6 +206,7 @@ async def async_setup_entry(
     # Remove the sensors that are not made any more
     wanted = {sensor.unique_id for group, _ in groups for sensor in group}
     registry = er.async_get(hass)
+    _rename_old_entity_ids(registry, [sensor for group, _ in groups for sensor in group])
     for reg_entry in er.async_entries_for_config_entry(registry, entry.entry_id):
         if reg_entry.domain == "sensor" and reg_entry.unique_id not in wanted:
             registry.async_remove(reg_entry.entity_id)
@@ -182,14 +224,42 @@ async def async_setup_entry(
 
 
 def sorted_keys(keys: Iterable[str]) -> list[str]:
-    """Return flow keys in the order of the outputs."""
-    return [key for key in OUTPUT_KEYS if key in set(keys)]
+    """Return flow keys in the order of the outputs (the rest of the house last)."""
+    return [key for key in (*OUTPUT_KEYS, REST_KEY) if key in set(keys)]
 
 
-def _with_entity_id[T: SensorEntity](sensor: T, entity_id: str) -> T:
-    """Ask for an entity id in the style of the package (used when first added)."""
+# Sensor -> the entity id an older version gave it (renamed once to the new one)
+_OLD_ENTITY_IDS: dict[int, str] = {}
+
+
+def _with_entity_id[T: SensorEntity](
+    sensor: T, entity_id: str, old_entity_id: str | None = None
+) -> T:
+    """Ask for an entity id in the style of the package (used when first added).
+
+    old_entity_id: the id of an older version, which is changed to entity_id.
+    """
     sensor.entity_id = entity_id
+    if old_entity_id is not None and old_entity_id != entity_id:
+        _OLD_ENTITY_IDS[id(sensor)] = old_entity_id
     return sensor
+
+
+@callback
+def _rename_old_entity_ids(registry: er.EntityRegistry, sensors: list[SensorEntity]) -> None:
+    """Give sensors that still have the entity id of an older version the new one.
+
+    Only when the id is still the one the old version made (an id the user
+    changed stays) and the new id is free. The unique id stays the same, so
+    the history stays with the sensor.
+    """
+    for sensor in sensors:
+        old = _OLD_ENTITY_IDS.pop(id(sensor), None)
+        if old is None or sensor.unique_id is None:
+            continue
+        current = registry.async_get_entity_id("sensor", DOMAIN, sensor.unique_id)
+        if current == old and registry.async_get(sensor.entity_id) is None:
+            registry.async_update_entity(old, new_entity_id=sensor.entity_id)
 
 
 def _cost_sensors(
@@ -203,17 +273,29 @@ def _cost_sensors(
     *,
     id_part: str | None = None,
 ) -> list[SensorEntity]:
-    """Return the day and month cost sensors of the given flows (or total)."""
-    return [
-        _with_entity_id(
-            ElectricityFlowCostSensor(
+    """Return the day and month cost sensors of the given flows (or total).
+
+    The total of a device is named after it: sensor.ef_price_<name>_day,
+    "Day € - <name>".
+    """
+    sensors: list[SensorEntity] = []
+    for key in keys:
+        for period in (PERIOD_DAY, PERIOD_MONTH):
+            sensor = ElectricityFlowCostSensor(
                 engine, entry, key, period, currency, device, unit_id, id_part=id_part
-            ),
-            cost_entity_id(key, period, device_name),
-        )
-        for key in keys
-        for period in (PERIOD_DAY, PERIOD_MONTH)
-    ]
+            )
+            if key == TOTAL_KEY and device_name:
+                sensor._attr_translation_placeholders = {"currency": currency, "name": device_name}
+                sensors.append(
+                    _with_entity_id(
+                        sensor,
+                        total_entity_id(period, device_name),
+                        cost_entity_id(key, period, device_name),
+                    )
+                )
+            else:
+                sensors.append(_with_entity_id(sensor, cost_entity_id(key, period, device_name)))
+    return sensors
 
 
 class ElectricityFlowSensor(SensorEntity):
@@ -229,10 +311,13 @@ class ElectricityFlowSensor(SensorEntity):
         unique_id: str,
         device: DeviceInfo,
         description: ElectricityFlowSensorDescription,
+        placeholders: dict[str, str] | None = None,
     ) -> None:
         """Initialize the sensor."""
         self._engine = engine
         self.entity_description = description
+        if placeholders:
+            self._attr_translation_placeholders = placeholders
         self._attr_unique_id = unique_id
         self._attr_device_info = device
 
