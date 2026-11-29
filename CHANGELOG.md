@@ -12,8 +12,9 @@ Nothing changes until you add a heat pump.
   consumer with one energy meter, whose energy is also divided over the mode it runs in:
   **cooling**, **heating**, **other** or **stand-by**, every minute by the seconds in each
   mode. Each mode gets the same mix of solar, battery and grid as the house in that minute.
-- The mode comes from one or more climate entities (their `hvac_action` when they have one,
-  otherwise their mode) or from a sensor or select with the mode as state (`cool`, `heat`,
+- The mode comes from one or more climate entities (their `hvac_action` when they have
+  one, otherwise their mode; optional, without them all energy is other except the minutes
+  below the stand-by power) or from a sensor or select with the mode as state (`cool`, `heat`,
   `off`, `Koelen`, `Verwarmen`, `Standby`, ...). With more than one, cooling wins over
   heating and heating over other; it is stand-by only when all are off. Fan, dry and auto
   count as other. An unavailable entity keeps its mode for 5 minutes, then it is other.

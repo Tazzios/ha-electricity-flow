@@ -260,8 +260,7 @@
         "invalid_price_unit": "This entity is not a price per kWh (for example EUR/kWh).",
         "invalid_template": "This template is not valid.",
         "price_and_template": "Choose a price entity or a template, not both.",
-        "template_not_number": "This template does not return a number.",
-        "no_mode_entities": "Select at least one climate entity or mode sensor."
+        "template_not_number": "This template does not return a number."
       },
       "step": {
         "user": {
@@ -449,7 +448,7 @@
           "data_description": {
             "name": "For example \"Airco\". Used in the name of the device and the sensors.",
             "consumer_sensors": "Increasing energy sensor (Wh, kWh or MWh) of the whole heat pump. A daily counter is fine too.",
-            "mode_entities": "One or more climate entities (for example every indoor unit), or a sensor or select whose state is the mode (cool, heat, off, Koelen, Verwarmen, Standby). Cooling wins over heating, heating over other; stand-by only when all are off. Fan, dry and auto count as other.",
+            "mode_entities": "Optional. One or more climate entities (for example every indoor unit), or a sensor or select whose state is the mode (cool, heat, off, Koelen, Verwarmen, Standby). Cooling wins over heating, heating over other; stand-by only when all are off. Fan, dry and auto count as other. Leave empty: everything is other, except the minutes below the stand-by power.",
             "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. Leave empty: stand-by only when the heat pump is off.",
             "energy_sensors": "Also make sensors with the kWh of today and this month, in total and per mode.",
             "max_spread_minutes": "A reading is spread over the time since the previous one, but at most this many minutes. Default 5. For a meter that updates slowly, choose about the time between two updates (for example 10 for every 10 minutes). Too high spreads the use after a standstill over the standstill."
@@ -469,7 +468,7 @@
           "data_description": {
             "name": "For example \"Airco\". Used in the name of the device and the sensors.",
             "consumer_sensors": "Increasing energy sensor (Wh, kWh or MWh) of the whole heat pump. A daily counter is fine too.",
-            "mode_entities": "One or more climate entities (for example every indoor unit), or a sensor or select whose state is the mode (cool, heat, off, Koelen, Verwarmen, Standby). Cooling wins over heating, heating over other; stand-by only when all are off. Fan, dry and auto count as other.",
+            "mode_entities": "Optional. One or more climate entities (for example every indoor unit), or a sensor or select whose state is the mode (cool, heat, off, Koelen, Verwarmen, Standby). Cooling wins over heating, heating over other; stand-by only when all are off. Fan, dry and auto count as other. Leave empty: everything is other, except the minutes below the stand-by power.",
             "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. Leave empty: stand-by only when the heat pump is off.",
             "energy_sensors": "Also make sensors with the kWh of today and this month, in total and per mode.",
             "max_spread_minutes": "A reading is spread over the time since the previous one, but at most this many minutes. Default 5. For a meter that updates slowly, choose about the time between two updates (for example 10 for every 10 minutes). Too high spreads the use after a standstill over the standstill."

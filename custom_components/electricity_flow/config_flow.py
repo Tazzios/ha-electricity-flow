@@ -453,8 +453,6 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
                 errors[CONF_NAME] = "name_not_unique"
             if not any(values[key] for key in meter_keys):
                 errors["base"] = "no_meters"
-            if kind == KIND_HEAT_PUMP and not values[CONF_MODE_ENTITIES]:
-                errors[CONF_MODE_ENTITIES] = "no_mode_entities"
             if kind == KIND_BATTERY and set(values[CONF_BATTERY_CHARGE_SENSORS]) & set(
                 values[CONF_BATTERY_DISCHARGE_SENSORS]
             ):

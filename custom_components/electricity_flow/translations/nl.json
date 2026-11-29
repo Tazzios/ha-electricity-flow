@@ -260,8 +260,7 @@
         "invalid_price_unit": "Deze entiteit is geen prijs per kWh (bijvoorbeeld EUR/kWh).",
         "invalid_template": "Deze template is niet geldig.",
         "price_and_template": "Kies een prijs-entiteit of een template, niet allebei.",
-        "template_not_number": "Deze template geeft geen getal.",
-        "no_mode_entities": "Kies minstens één klimaatentiteit of modus-sensor."
+        "template_not_number": "Deze template geeft geen getal."
       },
       "step": {
         "user": {
@@ -449,7 +448,7 @@
           "data_description": {
             "name": "Bijvoorbeeld \"Airco\". Wordt gebruikt in de naam van het apparaat en de sensoren.",
             "consumer_sensors": "Oplopende energiesensor (Wh, kWh of MWh) van de hele warmtepomp. Een dagteller mag ook.",
-            "mode_entities": "Eén of meer klimaatentiteiten (bijvoorbeeld elke binnenunit), of een sensor of select met de stand als waarde (cool, heat, off, Koelen, Verwarmen, Standby). Koelen gaat voor verwarmen, verwarmen voor overig; stand-by alleen als alles uit staat. Ventileren, drogen en auto tellen als overig.",
+            "mode_entities": "Optioneel. Eén of meer klimaatentiteiten (bijvoorbeeld elke binnenunit), of een sensor of select met de stand als waarde (cool, heat, off, Koelen, Verwarmen, Standby). Koelen gaat voor verwarmen, verwarmen voor overig; stand-by alleen als alles uit staat. Ventileren, drogen en auto tellen als overig. Leeg: alles telt als overig, behalve de minuten onder de stand-by-grens.",
             "standby_power": "Optioneel. Een minuut met een gemiddeld vermogen hieronder telt als stand-by, wat de stand ook is. Leeg: alleen stand-by als de warmtepomp uit staat.",
             "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand, in totaal en per stand.",
             "max_spread_minutes": "Een meting wordt verdeeld over de tijd sinds de vorige, maar over hoogstens zoveel minuten. Standaard 5. Kies voor een meter die traag bijwerkt ongeveer de tijd tussen twee updates (bijvoorbeeld 10 bij elke 10 minuten). Te hoog verdeelt het verbruik na een stilstand ook over die stilstand."
@@ -469,7 +468,7 @@
           "data_description": {
             "name": "Bijvoorbeeld \"Airco\". Wordt gebruikt in de naam van het apparaat en de sensoren.",
             "consumer_sensors": "Oplopende energiesensor (Wh, kWh of MWh) van de hele warmtepomp. Een dagteller mag ook.",
-            "mode_entities": "Eén of meer klimaatentiteiten (bijvoorbeeld elke binnenunit), of een sensor of select met de stand als waarde (cool, heat, off, Koelen, Verwarmen, Standby). Koelen gaat voor verwarmen, verwarmen voor overig; stand-by alleen als alles uit staat. Ventileren, drogen en auto tellen als overig.",
+            "mode_entities": "Optioneel. Eén of meer klimaatentiteiten (bijvoorbeeld elke binnenunit), of een sensor of select met de stand als waarde (cool, heat, off, Koelen, Verwarmen, Standby). Koelen gaat voor verwarmen, verwarmen voor overig; stand-by alleen als alles uit staat. Ventileren, drogen en auto tellen als overig. Leeg: alles telt als overig, behalve de minuten onder de stand-by-grens.",
             "standby_power": "Optioneel. Een minuut met een gemiddeld vermogen hieronder telt als stand-by, wat de stand ook is. Leeg: alleen stand-by als de warmtepomp uit staat.",
             "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand, in totaal en per stand.",
             "max_spread_minutes": "Een meting wordt verdeeld over de tijd sinds de vorige, maar over hoogstens zoveel minuten. Standaard 5. Kies voor een meter die traag bijwerkt ongeveer de tijd tussen twee updates (bijvoorbeeld 10 bij elke 10 minuten). Te hoog verdeelt het verbruik na een stilstand ook over die stilstand."

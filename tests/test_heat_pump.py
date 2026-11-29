@@ -245,12 +245,6 @@ async def test_add_and_change_heat_pump(
         result["flow_id"], {"next_step_id": "heat_pump"}
     )
     assert result["step_id"] == "heat_pump"
-    # Without a mode the heat pump can not be divided
-    result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"],
-        {"name": "Airco", "consumer_sensors": "sensor.airco", "energy_sensors": False},
-    )
-    assert result["errors"] == {"mode_entities": "no_mode_entities"}
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"],
         {
@@ -298,3 +292,38 @@ async def test_add_and_change_heat_pump(
     assert "standby_power" not in data
     await hass.async_block_till_done()
     assert hass.states.get("sensor.ef_kwh_airco_heating_day") is None
+
+
+async def test_heat_pump_without_mode_entities(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Without climate entities everything is other, below the stand-by power stand-by."""
+    entry = await _setup(hass, freezer, [])
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "device"), context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"next_step_id": "heat_pump"}
+    )
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"],
+        {
+            "name": "Airco",
+            "consumer_sensors": "sensor.airco",
+            "standby_power": 100,
+            "energy_sensors": False,
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["mode_entities"] == []
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.ef_airco_mode").state == "other"
+
+    await _at(hass, freezer, 60)
+    await _set(hass, "sensor.p1_import", 100.001)
+    await _set(hass, "sensor.airco", 0.001)
+    await _at(hass, freezer, 120)
+    await _set(hass, "sensor.p1_import", 101.001)
+    await _set(hass, "sensor.airco", 1.001)
+    assert _val(hass, "sensor.ef_output_airco_standby_kwh") == 0.001
+    assert _val(hass, "sensor.ef_output_airco_other_kwh") == 1.0
