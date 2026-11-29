@@ -503,6 +503,7 @@ class ElectricityFlowCostSensor(RestoreSensor):
     async def async_added_to_hass(self) -> None:
         """Restore the total and listen for finished quarters."""
         self._attr_native_unit_of_measurement = self.hass.config.currency
+        self._attr_icon = currency_icon(self.hass.config.currency)
         last_state = await self.async_get_last_state()
         last_data = await self.async_get_last_sensor_data()
         if last_state is not None and last_data is not None:
@@ -616,6 +617,7 @@ class ElectricityFlowEnergySensor(ElectricityFlowCostSensor):
         """Restore the total and listen for finished quarters (in kWh)."""
         await super().async_added_to_hass()
         self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+        self._attr_icon = None
 
     def _quarter(self, booking: QuarterBooking) -> tuple[float | None, dict[str, object]] | None:
         """Return the kWh of this sensor in a finished quarter."""
@@ -684,3 +686,22 @@ _CURRENCY_SYMBOLS = {"EUR": "€", "USD": "$", "GBP": "£", "JPY": "¥", "INR": 
 def currency_symbol(currency: str) -> str:
     """Return the sign of a currency code (or the code itself)."""
     return _CURRENCY_SYMBOLS.get(currency, currency)
+
+
+# Icon of the cost sensors: the sign of the currency of Home Assistant
+_CURRENCY_ICONS = {
+    "EUR": "mdi:currency-eur",
+    "USD": "mdi:currency-usd",
+    "GBP": "mdi:currency-gbp",
+    "JPY": "mdi:currency-jpy",
+    "INR": "mdi:currency-inr",
+    "CNY": "mdi:currency-cny",
+    "KRW": "mdi:currency-krw",
+    "TRY": "mdi:currency-try",
+    "CHF": "mdi:currency-fra",
+}
+
+
+def currency_icon(currency: str) -> str:
+    """Return the icon of a currency (a cash icon when it has no own sign)."""
+    return _CURRENCY_ICONS.get(currency, "mdi:cash")

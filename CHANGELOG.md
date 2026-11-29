@@ -3,6 +3,12 @@
 All notable changes per version. Versions without a release were test versions on the
 way to the next release.
 
+## 0.13.4 - unreleased
+
+### Changed
+- The cost sensors show the sign of the currency of Home Assistant as icon (for example
+  € for EUR, $ for USD), instead of a cash icon.
+
 ## 0.13.2 - 0.13.3 - unreleased
 
 ### Fixed

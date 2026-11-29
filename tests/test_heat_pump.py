@@ -196,6 +196,10 @@ async def test_energy_and_costs_per_mode(
     assert _val(hass, "sensor.ef_kwh_airco_month") == 2.1
     state = hass.states.get("sensor.ef_kwh_airco_heating_day")
     assert state.attributes["unit_of_measurement"] == "kWh"
+    assert "icon" not in state.attributes
+    # A cost sensor has the sign of the currency as icon (Home Assistant uses EUR here)
+    cost = hass.states.get("sensor.ef_price_airco_day")
+    assert cost.attributes["icon"] == f"mdi:currency-{hass.config.currency.lower()}"
     assert state.name == "Airco Day kWh – Airco heating"
 
 
