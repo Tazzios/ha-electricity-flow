@@ -3,6 +3,11 @@
 All notable changes per version. Versions without a release were test versions on the
 way to the next release.
 
+## 0.13.2 - unreleased
+
+### Fixed
+- The stand-by power of a heat pump shows its label: the field starts at 0 (= off).
+
 ## 0.13.1 - unreleased
 
 Nothing changes for existing devices: the new option is off.

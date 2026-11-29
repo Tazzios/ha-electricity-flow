@@ -310,9 +310,10 @@ def _modes_schema(defaults: dict[str, Any]) -> Any:
             vol.Optional(CONF_MODE_SENSOR, description={"suggested_value": sensor}): (
                 MODE_SENSOR_SELECTOR
             ),
+            # A default (0 = off) so the field always shows its label
             vol.Optional(
                 CONF_STANDBY_POWER,
-                description={"suggested_value": defaults.get(CONF_STANDBY_POWER)},
+                default=parse_standby_power(defaults.get(CONF_STANDBY_POWER)) or 0,
             ): STANDBY_SELECTOR,
         }
     )

@@ -553,7 +553,7 @@
           "data_description": {
             "climate_entities": "Optioneel. De klimaatentiteiten van deze warmtepomp (bijvoorbeeld elke binnenunit). De integratie bepaalt welke stand actief is: koelen gaat voor verwarmen, verwarmen voor overig; stand-by alleen als alles uit staat. Ventileren, drogen en auto tellen als overig.",
             "mode_sensor": "Optioneel. Een sensor of select met de stand als waarde (cool, heat, off, Koelen, Verwarmen, Standby). Ingevuld gaat hij voor de klimaatapparaten (die tellen zolang hij onbeschikbaar is). Zonder klimaatapparaten en modus-sensor telt alles als overig, behalve de minuten onder de stand-by-grens.",
-            "standby_power": "Optioneel. Een minuut met een gemiddeld vermogen hieronder telt als stand-by, wat de stand ook is. Leeg: alleen stand-by als de warmtepomp uit staat."
+            "standby_power": "Optioneel. Een minuut met een gemiddeld vermogen hieronder telt als stand-by, wat de stand ook is. 0: alleen stand-by als de warmtepomp uit staat."
           }
         },
         "reconfigure_heat_pump_modes": {
@@ -567,7 +567,7 @@
           "data_description": {
             "climate_entities": "Optioneel. De klimaatentiteiten van deze warmtepomp (bijvoorbeeld elke binnenunit). De integratie bepaalt welke stand actief is: koelen gaat voor verwarmen, verwarmen voor overig; stand-by alleen als alles uit staat. Ventileren, drogen en auto tellen als overig.",
             "mode_sensor": "Optioneel. Een sensor of select met de stand als waarde (cool, heat, off, Koelen, Verwarmen, Standby). Ingevuld gaat hij voor de klimaatapparaten (die tellen zolang hij onbeschikbaar is). Zonder klimaatapparaten en modus-sensor telt alles als overig, behalve de minuten onder de stand-by-grens.",
-            "standby_power": "Optioneel. Een minuut met een gemiddeld vermogen hieronder telt als stand-by, wat de stand ook is. Leeg: alleen stand-by als de warmtepomp uit staat."
+            "standby_power": "Optioneel. Een minuut met een gemiddeld vermogen hieronder telt als stand-by, wat de stand ook is. 0: alleen stand-by als de warmtepomp uit staat."
           }
         }
       }

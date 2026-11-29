@@ -299,7 +299,7 @@ async def test_add_and_change_heat_pump(
     )
     assert result["step_id"] == "reconfigure_heat_pump_modes"
     result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"climate_entities": ["climate.woonkamer"]}
+        result["flow_id"], {"climate_entities": ["climate.woonkamer"], "standby_power": 0}
     )
     assert result["reason"] == "reconfigure_successful"
     data = entry.subentries[pump.subentry_id].data

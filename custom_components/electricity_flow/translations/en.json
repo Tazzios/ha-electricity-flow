@@ -553,7 +553,7 @@
           "data_description": {
             "climate_entities": "Optional. The climate entities of this heat pump (for example every indoor unit). The integration finds the active mode: cooling wins over heating, heating over other; stand-by only when all are off. Fan, dry and auto count as other.",
             "mode_sensor": "Optional. A sensor or select whose state is the mode (cool, heat, off, Koelen, Verwarmen, Standby). When set it wins over the climate devices (they count while it is unavailable). Without climate devices and mode sensor everything is other, except the minutes below the stand-by power.",
-            "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. Leave empty: stand-by only when the heat pump is off."
+            "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. 0: stand-by only when the heat pump is off."
           }
         },
         "reconfigure_heat_pump_modes": {
@@ -567,7 +567,7 @@
           "data_description": {
             "climate_entities": "Optional. The climate entities of this heat pump (for example every indoor unit). The integration finds the active mode: cooling wins over heating, heating over other; stand-by only when all are off. Fan, dry and auto count as other.",
             "mode_sensor": "Optional. A sensor or select whose state is the mode (cool, heat, off, Koelen, Verwarmen, Standby). When set it wins over the climate devices (they count while it is unavailable). Without climate devices and mode sensor everything is other, except the minutes below the stand-by power.",
-            "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. Leave empty: stand-by only when the heat pump is off."
+            "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. 0: stand-by only when the heat pump is off."
           }
         }
       }
