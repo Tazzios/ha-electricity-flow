@@ -1,10 +1,11 @@
 # Electricity Flow integration
 
-Custom Home Assistant integration that calculates every 15 minutes how energy flows
-between solar, battery, grid and home, and optionally what each flow costs or earns.
+Custom Home Assistant integration that calculates every minute how energy flows
+between solar, battery, grid and home, and optionally what each flow costs or earns
+(booked per quarter).
 
 No utility meters, template sensors or helpers are needed: the integration keeps track
-of the energy per quarter itself.
+of the energy per minute and per quarter itself.
 
 More explanation is in the [wiki](https://github.com/Tazzios/ha-electricity-flow/wiki).
 Changes per version are in the [changelog](CHANGELOG.md).
@@ -36,12 +37,17 @@ your installation one device at a time with **Add device** on the integration pa
   to home, solar to grid and solar to battery.
 - **Battery**: a name, its charge and discharge meter and optionally the prices of
   battery to home and battery to grid.
+- **Consumer**: a device in the house with its own energy meter (a car charger, a heat
+  pump), with a name and the maximum spread of its readings (for a slow meter). It has
+  no prices: it pays the prices of the sources of the house.
 
 Every price is set at the source of the flow, as a price entity or as a template.
 Only energy sensors (Wh, kWh or MWh) can be selected as meter and only prices per energy
 (EUR/kWh, ct/kWh, ...) as price. Per quarter the flows are divided over the solar sets
 and batteries by each one's share of the production, charge or discharge, so the totals
-stay exactly the same. Change or remove a device with its menu on the integration page.
+stay exactly the same. Every minute each consumer gets its share of the house, with the
+same mix of solar, battery and grid as the house; what the consumers do not measure is
+the rest of the house. Change or remove a device with its menu on the integration page.
 
 An installation of version 0.8.0 or older is converted automatically: the grid meters
 become the grid, every solar meter a solar set and the battery meters one battery.
@@ -60,9 +66,12 @@ With prices set, the devices get cost sensors for today and for this month:
   go down.
 - **Grid**: per priced flow, and as total what it delivered (to home and battery) minus the
   energy fed back (solar and battery to grid, at their price). It can go down.
+- **Consumer**: as total what it used, at the prices of the sources. With consumers, the
+  House also gets the cost of the **rest of house** (`sensor.ef_price_rest_day`).
 
 The entity ids start with `sensor.ef_` and the name of the device, for example
-`sensor.ef_marstek_price_battery_home_day` or `sensor.ef_marstek_price_total_month`;
+`sensor.ef_marstek_price_battery_home_day`; the total of a device is named after it, for
+example `sensor.ef_price_marstek_month` ("Month € – Marstek");
 the house costs are `sensor.ef_price_house_day` and `sensor.ef_price_house_month`.
 
 With **Diagnostic sensors** switched on, every device also gets a sensor per flow with
@@ -70,7 +79,8 @@ its energy (kWh) in the current quarter, to check the calculation. Switched off,
 sensors are removed again.
 
 Problems with the selected sensors (missing or unavailable for over an hour, wrong unit,
-price in another currency, one sensor selected twice) show up under
+price in another currency, one sensor selected twice, a consumer meter that measures
+more than the house) show up under
 **Settings → System → Repairs** and clear by themselves once fixed.
 See the wiki for
 [all sensors](https://github.com/Tazzios/ha-electricity-flow/wiki/Sensors) and

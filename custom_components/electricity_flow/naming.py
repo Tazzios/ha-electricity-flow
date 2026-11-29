@@ -36,3 +36,40 @@ def energy_entity_id(key: str, device_name: str | None = None) -> str:
 def cost_entity_id(key: str, period: str, device_name: str | None = None) -> str:
     """Return the entity id of a day or month cost sensor (key "total": of a device)."""
     return f"sensor.{_prefix(device_name)}price_{_SHORT.get(key, key)}_{period}"
+
+
+# Names that would give a device the entity id of a sensor of the House:
+# the totals sensor.ef_price_house_day / _rest_day, and for a consumer also the
+# kWh sensors (sensor.ef_output_house_kwh, sensor.ef_output_solar_home_kwh, ...)
+_RESERVED_TOTAL = {"house", "rest"}
+_RESERVED_CONSUMER = {*_RESERVED_TOTAL, "home", "battery", "grid", *_SHORT.values()}
+
+
+def device_slug(device_name: str, reserved: set[str] = _RESERVED_TOTAL) -> str:
+    """Return the part of the entity ids that names a device ("_2" when it clashes)."""
+    slug = slugify(device_name) or "device"
+    return f"{slug}_2" if slug in reserved else slug
+
+
+def total_entity_id(period: str, device_name: str) -> str:
+    """Return the entity id of the total of a device: sensor.ef_price_<name>_<period>."""
+    return f"sensor.ef_price_{device_slug(device_name)}_{period}"
+
+
+# Flow of a consumer -> the source part of its entity id (None: what it used)
+_CONSUMER_SOURCE = {
+    "solar_to_home": "solar",
+    "battery_to_home": "battery",
+    "grid_to_home": "grid",
+}
+
+
+def consumer_energy_entity_id(key: str, device_name: str) -> str:
+    """Return the entity id of a kWh sensor of a consumer.
+
+    sensor.ef_output_<name>_kwh for what it used, sensor.ef_output_solar_<name>_kwh
+    for its share of solar to home (also battery and grid).
+    """
+    source = _CONSUMER_SOURCE.get(key)
+    part = f"{source}_" if source else ""
+    return f"sensor.ef_output_{part}{device_slug(device_name, _RESERVED_CONSUMER)}_kwh"

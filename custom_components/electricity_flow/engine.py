@@ -1,16 +1,19 @@
 """Engine that replaces the utility meters and the trigger based template.
 
 For every configured source sensor (a cumulative energy meter) the engine keeps
-track of how much energy was added in the current 15 minute period, exactly
-like the quarter-hourly utility_meter helpers did in the package. On every
-change of a source sensor the energy flow is recalculated and the sensors are
-updated. At every quarter (hh:00, hh:15, hh:30, hh:45) the period is reset.
+track of how much energy was added in each minute of the current 15 minute
+period. The energy of a reading is spread over the time since the previous
+reading (at most a few minutes), so meters that update at different rates
+still line up. On every change of a source sensor the flows of every minute
+are recalculated and added up for the quarter, and the sensors are updated.
+At every quarter (hh:00, hh:15, hh:30, hh:45) the costs are booked and the
+period is reset.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 import logging
 from typing import Any
 
@@ -35,21 +38,39 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.template import Template
 from homeassistant.util import dt as dt_util
 
-from .calculation import FlowInput, FlowResult, calculate_flow, split_battery, split_solar
+from .calculation import (
+    ConsumerSplit,
+    FlowInput,
+    FlowResult,
+    add_results,
+    calculate_flow,
+    split_battery,
+    split_consumers,
+    split_solar,
+    spread_energy,
+)
 from .const import (
     CONF_BATTERY_CHARGE_SENSORS,
     CONF_BATTERY_DISCHARGE_SENSORS,
+    CONF_CONSUMER_SENSORS,
     CONF_GRID_EXPORT_SENSOR,
     CONF_GRID_IMPORT_SENSOR,
     CONF_SOLAR_SENSORS,
+    CONSUMPTION_KEY,
     DOMAIN,
+    HOME_FLOWS,
+    MAX_SPREAD_SECONDS,
     OUTPUT_PRECISION,
     PERIOD_MINUTES,
+    REST_KEY,
     ROLE_BATTERY_CHARGE,
     ROLE_BATTERY_DISCHARGE,
+    ROLE_CONSUMER,
     ROLE_GRID_EXPORT,
     ROLE_GRID_IMPORT,
     ROLE_SOLAR,
+    SLOT_SECONDS,
+    SLOTS_PER_PERIOD,
     STORAGE_VERSION,
 )
 from .cost import (
@@ -65,6 +86,7 @@ from .issues import TEMPLATE_PREFIX, IssueTracker, price_key
 from .units import (
     FLOW_SOURCE,
     KIND_BATTERY,
+    KIND_CONSUMER,
     KIND_FLOWS,
     KIND_GRID,
     Unit,
@@ -73,6 +95,10 @@ from .units import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Precision of the flows of one minute; only the sum per quarter is rounded
+# to OUTPUT_PRECISION, so rounding errors do not add up over the minutes.
+SLOT_PRECISION = 9
 
 # Conversion factors to kWh
 UNIT_TO_KWH: dict[str, float] = {
@@ -91,6 +117,12 @@ RESET_THRESHOLD = 0.5
 # was unavailable for a long time) and are ignored instead of being booked in
 # one quarter.
 MAX_DELTA_KWH = 10.0
+
+# A consumer whose meter measured more than this fraction above what fitted in
+# the house consumption during a day gets a repair issue (not for very small
+# amounts, to avoid noise).
+CONSUMER_OVER_FRACTION = 0.05
+CONSUMER_OVER_MIN_KWH = 0.5
 
 
 def period_start(moment: datetime) -> datetime:
@@ -118,6 +150,8 @@ def sources_from_config(config: dict[str, Any]) -> dict[str, list[str]]:
         ROLE_BATTERY_DISCHARGE: meters(CONF_BATTERY_DISCHARGE_SENSORS),
         ROLE_GRID_IMPORT: meters(CONF_GRID_IMPORT_SENSOR),
         ROLE_GRID_EXPORT: meters(CONF_GRID_EXPORT_SENSOR),
+        # Not part of the flow calculation: the consumers share the house
+        ROLE_CONSUMER: meters(CONF_CONSUMER_SENSORS),
     }
 
 
@@ -191,15 +225,32 @@ class ElectricityFlowEngine:
         self.sources = sources_from_config(sources_from_entry(entry))
         # unit id -> flow key -> energy of that unit in the current period
         self.unit_results: dict[str, dict[str, float]] = {}
+        # The consumers (devices in the house) and the rest of the house
+        self.consumers: list[Unit] = self._units_of(KIND_CONSUMER)
+        self.rest_result: dict[str, float] = {}
+        self.consumer_split = ConsumerSplit()
+        # Maximum spread (seconds) of the meters of consumers that set their own
+        self._spread_seconds: dict[str, int] = {
+            meter: unit.spread_seconds for unit in self.consumers for meter in unit.consumption
+        }
+        # Per consumer the kWh measured and the kWh that fitted in the house,
+        # in the finished quarters of the current day (for the repair issue)
+        self._day: str = dt_util.now().date().isoformat()
+        self._day_measured: dict[str, float] = {}
+        self._day_counted: dict[str, float] = {}
+        # Consumers whose meter was too high on the last finished day
+        self._too_high: dict[str, int] = {}
         self.period_start: datetime = period_start(dt_util.now())
         self.result = FlowResult()
         self.period_input = FlowInput()
         # Costs of the last finished quarter (None until the first one ends)
         self.last_booking: QuarterBooking | None = None
 
-        # last seen meter value (kWh) and energy in the current period per entity
+        # last seen meter value (kWh) and the moment it was seen, per entity
         self._last_value: dict[str, float] = {}
-        self._period_energy: dict[str, float] = {}
+        self._last_time: dict[str, datetime] = {}
+        # energy per minute (slot) of the current period, per entity
+        self._slot_energy: dict[str, list[float]] = {}
         # last seen last_reset attribute per entity (meters that report resets)
         self._source_reset: dict[str, str] = {}
         # price source -> average price of the current period
@@ -223,17 +274,19 @@ class ElectricityFlowEngine:
         costs when one of the flows to home has.
         """
         keys = {key for unit in self.units for key in unit.prices}
-        if keys & {"solar_to_home", "grid_to_home", "battery_to_home"}:
+        if keys & set(HOME_FLOWS):
             keys.add("house")
+            if self.consumers:
+                keys.add(REST_KEY)
         return keys
 
     @property
     def main_cost_keys(self) -> set[str]:
-        """Return the cost sensors of the main device: only the house.
+        """Return the cost sensors of the main device: the house (and its rest).
 
         The costs of every flow are on the device it comes from.
         """
-        return self.total_price_keys & {"house"}
+        return self.total_price_keys & {"house", REST_KEY}
 
     def unit_cost_keys(self, unit: Unit) -> set[str]:
         """Return the flows of a device with a cost sensor: the ones it has a price for.
@@ -246,6 +299,9 @@ class ElectricityFlowEngine:
     def unit_has_total(self, unit: Unit) -> bool:
         """Return whether a device gets a total cost sensor."""
         keys = set(self.unit_cost_keys(unit))
+        if unit.kind == KIND_CONSUMER:
+            # The same prices as the house: the sources of the flows to home
+            return "house" in self.total_price_keys
         if unit.kind == KIND_BATTERY:
             keys |= {"solar_to_battery", "grid_to_battery"} & self.total_price_keys
         if unit.kind == KIND_GRID:
@@ -268,6 +324,7 @@ class ElectricityFlowEngine:
         await self._async_restore()
 
         self.issues.check_duplicates(self.sources)
+        self._update_consumer_issues()
         for entity_id in self.entity_ids:
             self._process_state(entity_id, self.hass.states.get(entity_id))
         self._recalculate()
@@ -308,6 +365,7 @@ class ElectricityFlowEngine:
         except (KeyError, TypeError):
             return
         same_period = stored_start is not None and stored_start == self.period_start
+        self._restore_consumer_day(data)
         prices = data.get("prices", {})
         for entity_id, averager in self._price_avg.items():
             if isinstance(prices.get(entity_id), dict):
@@ -319,12 +377,45 @@ class ElectricityFlowEngine:
         self._last_value = {
             k: float(v) for k, v in data.get("last_value", {}).items() if k in configured
         }
-        self._period_energy = {
-            k: float(v) for k, v in data.get("period_energy", {}).items() if k in configured
-        }
+        for k, v in data.get("last_time", {}).items():
+            moment = dt_util.parse_datetime(str(v))
+            if k in configured and moment is not None:
+                self._last_time[k] = moment
+        slots = data.get("slot_energy", {})
+        for k, v in data.get("period_energy", {}).items():
+            if k not in configured:
+                continue
+            stored = slots.get(k)
+            if isinstance(stored, list) and len(stored) == SLOTS_PER_PERIOD:
+                self._slot_energy[k] = [float(x) for x in stored]
+            else:
+                # Stored by a version without minutes: spread over the minutes so far
+                self._slot_energy[k] = [0.0] * SLOTS_PER_PERIOD
+                for index, energy in spread_energy(
+                    float(v),
+                    0.0,
+                    (dt_util.now() - self.period_start).total_seconds(),
+                    SLOTS_PER_PERIOD,
+                    SLOT_SECONDS,
+                ).items():
+                    self._slot_energy[k][index] += energy
         self._source_reset = {
             k: str(v) for k, v in data.get("source_reset", {}).items() if k in configured
         }
+
+    def _restore_consumer_day(self, data: dict[str, Any]) -> None:
+        """Continue the daily check of the consumer meters (same day only)."""
+        consumers = {unit.id for unit in self.consumers}
+        too_high = data.get("consumer_too_high", {})
+        if isinstance(too_high, dict):
+            self._too_high = {k: int(v) for k, v in too_high.items() if k in consumers}
+        day = data.get("consumer_day", {})
+        if not isinstance(day, dict) or day.get("day") != self._day:
+            return
+        for target, key in ((self._day_measured, "measured"), (self._day_counted, "counted")):
+            values = day.get(key, {})
+            if isinstance(values, dict):
+                target.update({k: float(v) for k, v in values.items() if k in consumers})
 
     async def async_save(self) -> None:
         """Write the period state now (on unload), instead of delayed."""
@@ -335,8 +426,16 @@ class ElectricityFlowEngine:
         return {
             "period_start": self.period_start.isoformat(),
             "last_value": self._last_value,
-            "period_energy": self._period_energy,
+            "last_time": {k: v.isoformat() for k, v in self._last_time.items()},
+            "period_energy": {k: sum(v) for k, v in self._slot_energy.items()},
+            "slot_energy": self._slot_energy,
             "source_reset": self._source_reset,
+            "consumer_day": {
+                "day": self._day,
+                "measured": self._day_measured,
+                "counted": self._day_counted,
+            },
+            "consumer_too_high": self._too_high,
             "prices": {
                 entity_id: averager.as_dict(now) for entity_id, averager in self._price_avg.items()
             },
@@ -456,8 +555,45 @@ class ElectricityFlowEngine:
     @callback
     def _start_new_period(self, now: datetime) -> None:
         self._book_finished_period(period_start(now))
+        self._finish_consumer_quarter(period_start(now))
         self.period_start = period_start(now)
-        self._period_energy = {}
+        self._slot_energy = {}
+
+    @callback
+    def _finish_consumer_quarter(self, new_start: datetime) -> None:
+        """Add the finished quarter to the daily check of the consumer meters.
+
+        At the end of a day, a consumer whose meter measured clearly more than
+        what fitted in the house gets a repair issue (until a day is fine).
+        """
+        if not self.consumers:
+            return
+        for consumer in self.consumers:
+            uid = consumer.id
+            measured = self.consumer_split.measured.get(uid, 0.0)
+            counted = self.consumer_split.counted.get(uid, 0.0)
+            self._day_measured[uid] = self._day_measured.get(uid, 0.0) + measured
+            self._day_counted[uid] = self._day_counted.get(uid, 0.0) + counted
+        new_day = dt_util.as_local(new_start).date().isoformat()
+        if new_day == self._day:
+            return
+        self._too_high = {}
+        for consumer in self.consumers:
+            measured = self._day_measured.get(consumer.id, 0.0)
+            over = measured - self._day_counted.get(consumer.id, 0.0)
+            if measured >= CONSUMER_OVER_MIN_KWH and over > CONSUMER_OVER_FRACTION * measured:
+                self._too_high[consumer.id] = round(100 * over / measured)
+        self._day = new_day
+        self._day_measured = {}
+        self._day_counted = {}
+        self._update_consumer_issues()
+
+    @callback
+    def _update_consumer_issues(self) -> None:
+        for consumer in self.consumers:
+            self.issues.consumer_too_high(
+                consumer.id, consumer.name, self._too_high.get(consumer.id)
+            )
 
     @callback
     def _book_finished_period(self, end: datetime) -> None:
@@ -494,6 +630,24 @@ class ElectricityFlowEngine:
         ]
         if to_home:
             costs["house"] = combine_costs(to_home)
+        # The consumers and the rest of the house: their part of every flow to
+        # home, at the price of the solar set, battery or grid it comes from
+        if self.consumers:
+            prices = {unit.id: unit.prices for unit in self.units}
+            shares: dict[str, dict[str, QuarterCost]] = {}
+            for consumer_id, sources in self.consumer_split.sources.items():
+                flow_parts: dict[str, list[QuarterCost]] = {}
+                for (unit_id, key), kwh in sources.items():
+                    if (price_source := prices.get(unit_id, {}).get(key)) is not None:
+                        flow_parts.setdefault(key, []).append(
+                            QuarterCost(kwh=kwh, price=averages[price_source])
+                        )
+                shares[consumer_id] = {key: combine_costs(p) for key, p in flow_parts.items()}
+            for consumer in self.consumers:
+                unit_costs[consumer.id] = shares.get(consumer.id, {})
+            if "house" in costs:
+                rest = list(shares.get(REST_KEY, {}).values())
+                costs[REST_KEY] = combine_costs(rest) if rest else QuarterCost(0.0, None)
         # A battery pays for its charging with the (average) price of the source
         for battery in self._units_of(KIND_BATTERY):
             flows = self.unit_results.get(battery.id, {})
@@ -532,6 +686,9 @@ class ElectricityFlowEngine:
                 "solar_to_battery": -1,
                 "grid_to_battery": -1,
             }
+        elif unit.kind == KIND_CONSUMER:
+            # A consumer: what it used, from every source
+            signs = dict.fromkeys(HOME_FLOWS, 1)
         else:
             signs = dict.fromkeys(KIND_FLOWS[unit.kind], 1)
         parts = [(sign, own[key]) for key, sign in signs.items() if key in own]
@@ -549,7 +706,9 @@ class ElectricityFlowEngine:
         if state is None or value is None:
             return
         last_reset = state.attributes.get(ATTR_LAST_RESET)
-        self._process_value(entity_id, value, None if last_reset is None else str(last_reset))
+        self._process_value(
+            entity_id, value, None if last_reset is None else str(last_reset), dt_util.now()
+        )
 
     @callback
     def _check_source(self, entity_id: str, state: State | None) -> None:
@@ -570,8 +729,10 @@ class ElectricityFlowEngine:
         self.issues.usable(entity_id, usable, dt_util.now())
 
     @callback
-    def _process_value(self, entity_id: str, value: float, last_reset: str | None = None) -> None:
-        """Add the increase of a meter to the energy of the current period.
+    def _process_value(
+        self, entity_id: str, value: float, last_reset: str | None, now: datetime
+    ) -> None:
+        """Add the increase of a meter to the energy of the minutes of the period.
 
         last_reset is the last_reset attribute of the meter (if it has one). A
         change of it means the meter started again from zero, like a daily
@@ -583,6 +744,7 @@ class ElectricityFlowEngine:
         previous = self._last_value.get(entity_id)
         if previous is None:
             self._last_value[entity_id] = value
+            self._last_time[entity_id] = now
             return
         delta = value - previous
         if last_reset is not None and previous_reset is not None and last_reset != previous_reset:
@@ -601,7 +763,11 @@ class ElectricityFlowEngine:
             _LOGGER.debug("Meter reset detected for %s", entity_id)
             delta = value
         self._last_value[entity_id] = value
-        if delta > MAX_DELTA_KWH:
+        since = self._last_time.get(entity_id, now)
+        self._last_time[entity_id] = now
+        max_spread = self._spread_seconds.get(entity_id, MAX_SPREAD_SECONDS)
+        # A slow meter may add more in one reading (a car charger in an hour)
+        if delta > MAX_DELTA_KWH * max(1.0, max_spread / 1800):
             _LOGGER.warning(
                 "Ignoring implausible increase of %s kWh for %s (%s -> %s)",
                 round(delta, OUTPUT_PRECISION),
@@ -611,41 +777,91 @@ class ElectricityFlowEngine:
             )
             return
         if delta:
-            self._period_energy[entity_id] = self._period_energy.get(entity_id, 0.0) + delta
+            # Spread over the time since the previous reading, at most a few
+            # minutes (a consumer with a slow meter can set more)
+            start = max(since, now - timedelta(seconds=max_spread))
+            slots = self._slot_energy.setdefault(entity_id, [0.0] * SLOTS_PER_PERIOD)
+            for index, energy in spread_energy(
+                delta,
+                (start - self.period_start).total_seconds(),
+                (now - self.period_start).total_seconds(),
+                SLOTS_PER_PERIOD,
+                SLOT_SECONDS,
+            ).items():
+                slots[index] += energy
 
-    def _role_total(self, role: str) -> float:
-        return self._energy(self.sources[role])
+    def _energy(self, entity_ids: tuple[str, ...] | list[str], slot: int | None = None) -> float:
+        """Return the energy of meters in one minute, or in the whole period."""
+        if slot is None:
+            return sum(sum(self._slot_energy.get(e, ())) for e in entity_ids)
+        return sum(self._slot_energy[e][slot] for e in entity_ids if e in self._slot_energy)
 
-    def _energy(self, entity_ids: tuple[str, ...] | list[str]) -> float:
-        return sum(self._period_energy.get(e, 0.0) for e in entity_ids)
+    def _input(self, slot: int | None = None) -> FlowInput:
+        return FlowInput(
+            solar=self._energy(self.sources[ROLE_SOLAR], slot),
+            battery_charge=self._energy(self.sources[ROLE_BATTERY_CHARGE], slot),
+            battery_discharge=self._energy(self.sources[ROLE_BATTERY_DISCHARGE], slot),
+            grid_import=self._energy(self.sources[ROLE_GRID_IMPORT], slot),
+            grid_export=self._energy(self.sources[ROLE_GRID_EXPORT], slot),
+        )
 
     @callback
     def _recalculate(self) -> None:
-        self.period_input = FlowInput(
-            solar=self._role_total(ROLE_SOLAR),
-            battery_charge=self._role_total(ROLE_BATTERY_CHARGE),
-            battery_discharge=self._role_total(ROLE_BATTERY_DISCHARGE),
-            grid_import=self._role_total(ROLE_GRID_IMPORT),
-            grid_export=self._role_total(ROLE_GRID_EXPORT),
-        )
-        self.result = calculate_flow(self.period_input, OUTPUT_PRECISION)
-        self._split_over_units()
+        """Calculate the flows of every minute and add them up for the quarter."""
+        self.period_input = self._input()
+        results: list[FlowResult] = []
+        unit_slots: dict[str, list[dict[str, float]]] = {}
+        consumer_split = ConsumerSplit()
+        for slot in range(SLOTS_PER_PERIOD):
+            slot_input = self._input(slot)
+            consumption = {u.id: self._energy(u.consumption, slot) for u in self.consumers}
+            if slot_input == FlowInput() and not any(consumption.values()):
+                continue
+            result = calculate_flow(slot_input, SLOT_PRECISION)
+            results.append(result)
+            split = self._split_over_units(slot, slot_input, result)
+            for unit_id, flows in split.items():
+                unit_slots.setdefault(unit_id, []).append(flows)
+            if self.consumers:
+                consumer_split.add(
+                    split_consumers(result, split, consumption, REST_KEY, CONSUMPTION_KEY)
+                )
+        self.result = add_results(results, OUTPUT_PRECISION)
+        self.consumer_split = consumer_split
+        for consumer_id, flows in consumer_split.flows.items():
+            unit_slots[consumer_id] = [flows]
+        self.rest_result = {
+            key: round(value, OUTPUT_PRECISION) + 0.0
+            for key, value in consumer_split.flows.get(REST_KEY, {}).items()
+        }
+        self.unit_results = {
+            unit.id: {
+                key: round(
+                    sum(flows.get(key, 0.0) for flows in unit_slots.get(unit.id, [])),
+                    OUTPUT_PRECISION,
+                )
+                + 0.0
+                for key in KIND_FLOWS[unit.kind]
+            }
+            for unit in self.units
+        }
         self._store.async_delay_save(self._data_to_save, 10)
 
-    @callback
-    def _split_over_units(self) -> None:
-        """Divide the flows over the devices (solar sets and batteries by share)."""
+    def _split_over_units(
+        self, slot: int, data: FlowInput, result: FlowResult
+    ) -> dict[str, dict[str, float]]:
+        """Divide the flows of one minute over the devices (solar sets and batteries by share)."""
         if not self.units:
-            return
-        production = {u.id: self._energy(u.solar) for u in self.units if u.solar}
-        charge = {u.id: self._energy(u.charge) for u in self.units if u.charge}
-        discharge = {u.id: self._energy(u.discharge) for u in self.units if u.discharge}
-        self.unit_results = {
-            **split_solar(self.period_input, self.result, production, OUTPUT_PRECISION),
-            **split_battery(self.period_input, self.result, charge, discharge, OUTPUT_PRECISION),
+            return {}
+        production = {u.id: self._energy(u.solar, slot) for u in self.units if u.solar}
+        charge = {u.id: self._energy(u.charge, slot) for u in self.units if u.charge}
+        discharge = {u.id: self._energy(u.discharge, slot) for u in self.units if u.discharge}
+        return {
+            **split_solar(data, result, production, SLOT_PRECISION),
+            **split_battery(data, result, charge, discharge, SLOT_PRECISION),
             # The grid (one at most) has the grid flows completely
             **{
-                u.id: {key: getattr(self.result, key) for key in KIND_FLOWS[KIND_GRID]}
+                u.id: {key: getattr(result, key) for key in KIND_FLOWS[KIND_GRID]}
                 for u in self._units_of(KIND_GRID)
             },
         }
