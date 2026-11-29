@@ -116,6 +116,81 @@
       },
       "consumer_consumption": {
         "name": "kWh quarter – {name}"
+      },
+      "heat_pump_mode": {
+        "name": "Mode",
+        "state": {
+          "cooling": "Cooling",
+          "heating": "Heating",
+          "other": "Other",
+          "standby": "Stand-by"
+        }
+      },
+      "heat_pump_cooling": {
+        "name": "kWh quarter – {name} cooling"
+      },
+      "heat_pump_cooling_cost_day": {
+        "name": "Day {currency} – {name} cooling"
+      },
+      "heat_pump_cooling_cost_month": {
+        "name": "Month {currency} – {name} cooling"
+      },
+      "heat_pump_heating": {
+        "name": "kWh quarter – {name} heating"
+      },
+      "heat_pump_heating_cost_day": {
+        "name": "Day {currency} – {name} heating"
+      },
+      "heat_pump_heating_cost_month": {
+        "name": "Month {currency} – {name} heating"
+      },
+      "heat_pump_other": {
+        "name": "kWh quarter – {name} other"
+      },
+      "heat_pump_other_cost_day": {
+        "name": "Day {currency} – {name} other"
+      },
+      "heat_pump_other_cost_month": {
+        "name": "Month {currency} – {name} other"
+      },
+      "heat_pump_standby": {
+        "name": "kWh quarter – {name} stand-by"
+      },
+      "heat_pump_standby_cost_day": {
+        "name": "Day {currency} – {name} stand-by"
+      },
+      "heat_pump_standby_cost_month": {
+        "name": "Month {currency} – {name} stand-by"
+      },
+      "heat_pump_total_energy_day": {
+        "name": "Day kWh – {name}"
+      },
+      "heat_pump_total_energy_month": {
+        "name": "Month kWh – {name}"
+      },
+      "heat_pump_cooling_energy_day": {
+        "name": "Day kWh – {name} cooling"
+      },
+      "heat_pump_cooling_energy_month": {
+        "name": "Month kWh – {name} cooling"
+      },
+      "heat_pump_heating_energy_day": {
+        "name": "Day kWh – {name} heating"
+      },
+      "heat_pump_heating_energy_month": {
+        "name": "Month kWh – {name} heating"
+      },
+      "heat_pump_other_energy_day": {
+        "name": "Day kWh – {name} other"
+      },
+      "heat_pump_other_energy_month": {
+        "name": "Month kWh – {name} other"
+      },
+      "heat_pump_standby_energy_day": {
+        "name": "Day kWh – {name} stand-by"
+      },
+      "heat_pump_standby_energy_month": {
+        "name": "Month kWh – {name} stand-by"
       }
     }
   },
@@ -172,7 +247,7 @@
       "abort": {
         "reconfigure_successful": "The device has been changed.",
         "grid_already_added": "The grid has already been added. Change it with the menu of the grid device.",
-        "house_nothing_to_change": "The House has no settings. The costs of the House come from the prices on the Grid, your solar sets and batteries. Add a consumer for a device in the house with its own meter."
+        "house_nothing_to_change": "The House has no settings. The costs of the House come from the prices on the Grid, your solar sets and batteries. Add a consumer or heat pump for a device in the house with its own meter."
       },
       "error": {
         "name_required": "Enter a name.",
@@ -185,7 +260,8 @@
         "invalid_price_unit": "This entity is not a price per kWh (for example EUR/kWh).",
         "invalid_template": "This template is not valid.",
         "price_and_template": "Choose a price entity or a template, not both.",
-        "template_not_number": "This template does not return a number."
+        "template_not_number": "This template does not return a number.",
+        "no_mode_entities": "Select at least one climate entity or mode sensor."
       },
       "step": {
         "user": {
@@ -195,7 +271,8 @@
             "grid": "Grid connection",
             "solar": "Solar set",
             "battery": "Battery",
-            "consumer": "Consumer (in the house)"
+            "consumer": "Consumer (in the house)",
+            "heat_pump": "Heat pump or airco (per mode)"
           }
         },
         "grid": {
@@ -355,6 +432,46 @@
           "data_description": {
             "name": "For example \"Car charger\". Used in the name of the device and the sensors.",
             "consumer_sensors": "Increasing energy sensor (Wh, kWh or MWh) of this device. A daily counter is fine too.",
+            "max_spread_minutes": "A reading is spread over the time since the previous one, but at most this many minutes. Default 5. For a meter that updates slowly, choose about the time between two updates (for example 10 for every 10 minutes). Too high spreads the use after a standstill over the standstill."
+          }
+        },
+        "heat_pump": {
+          "title": "Add heat pump",
+          "description": "A heat pump or airco with its own energy meter. Like a consumer it gets its share of the house every minute, and its energy is also divided over the mode it runs in: cooling, heating, other or stand-by. The mode comes from its climate entities or a mode sensor.",
+          "data": {
+            "name": "Name",
+            "consumer_sensors": "Energy meter",
+            "max_spread_minutes": "Maximum spread",
+            "mode_entities": "Mode",
+            "standby_power": "Stand-by power",
+            "energy_sensors": "kWh sensors per day and month"
+          },
+          "data_description": {
+            "name": "For example \"Airco\". Used in the name of the device and the sensors.",
+            "consumer_sensors": "Increasing energy sensor (Wh, kWh or MWh) of the whole heat pump. A daily counter is fine too.",
+            "mode_entities": "One or more climate entities (for example every indoor unit), or a sensor or select whose state is the mode (cool, heat, off, Koelen, Verwarmen, Standby). Cooling wins over heating, heating over other; stand-by only when all are off. Fan, dry and auto count as other.",
+            "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. Leave empty: stand-by only when the heat pump is off.",
+            "energy_sensors": "Also make sensors with the kWh of today and this month, in total and per mode.",
+            "max_spread_minutes": "A reading is spread over the time since the previous one, but at most this many minutes. Default 5. For a meter that updates slowly, choose about the time between two updates (for example 10 for every 10 minutes). Too high spreads the use after a standstill over the standstill."
+          }
+        },
+        "reconfigure_heat_pump": {
+          "title": "Change heat pump",
+          "description": "A heat pump or airco with its own energy meter. Like a consumer it gets its share of the house every minute, and its energy is also divided over the mode it runs in: cooling, heating, other or stand-by. The mode comes from its climate entities or a mode sensor.",
+          "data": {
+            "name": "Name",
+            "consumer_sensors": "Energy meter",
+            "max_spread_minutes": "Maximum spread",
+            "mode_entities": "Mode",
+            "standby_power": "Stand-by power",
+            "energy_sensors": "kWh sensors per day and month"
+          },
+          "data_description": {
+            "name": "For example \"Airco\". Used in the name of the device and the sensors.",
+            "consumer_sensors": "Increasing energy sensor (Wh, kWh or MWh) of the whole heat pump. A daily counter is fine too.",
+            "mode_entities": "One or more climate entities (for example every indoor unit), or a sensor or select whose state is the mode (cool, heat, off, Koelen, Verwarmen, Standby). Cooling wins over heating, heating over other; stand-by only when all are off. Fan, dry and auto count as other.",
+            "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. Leave empty: stand-by only when the heat pump is off.",
+            "energy_sensors": "Also make sensors with the kWh of today and this month, in total and per mode.",
             "max_spread_minutes": "A reading is spread over the time since the previous one, but at most this many minutes. Default 5. For a meter that updates slowly, choose about the time between two updates (for example 10 for every 10 minutes). Too high spreads the use after a standstill over the standstill."
           }
         }

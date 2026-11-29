@@ -64,6 +64,34 @@ _CONSUMER_SOURCE = {
 }
 
 
+def mode_cost_entity_id(mode: str, period: str, device_name: str) -> str:
+    """Return the entity id of the cost of a mode of a heat pump.
+
+    sensor.ef_price_<name>_<mode>_<period>, next to the total sensor.ef_price_<name>_<period>.
+    """
+    return f"sensor.ef_price_{device_slug(device_name)}_{mode}_{period}"
+
+
+def heat_pump_energy_entity_id(key: str, period: str, device_name: str) -> str:
+    """Return the entity id of the kWh of a day or month of a heat pump.
+
+    sensor.ef_kwh_<name>_<period> for all modes (key "total"), else
+    sensor.ef_kwh_<name>_<mode>_<period>.
+    """
+    part = "" if key == "total" else f"_{key}"
+    return f"sensor.ef_kwh_{device_slug(device_name)}{part}_{period}"
+
+
+def mode_entity_id(device_name: str) -> str:
+    """Return the entity id of the mode of a heat pump: sensor.ef_<name>_mode."""
+    return f"sensor.ef_{device_slug(device_name)}_mode"
+
+
+def mode_quarter_entity_id(mode: str, device_name: str) -> str:
+    """Return the entity id of the kWh of a mode in the quarter (diagnostic)."""
+    return f"sensor.ef_output_{device_slug(device_name, _RESERVED_CONSUMER)}_{mode}_kwh"
+
+
 def consumer_energy_entity_id(key: str, device_name: str) -> str:
     """Return the entity id of a kWh sensor of a consumer.
 

@@ -1,7 +1,7 @@
 """Config flow for the Electricity Flow integration.
 
 Like ha-power-insight: the grid, every solar set, every battery and every
-consumer in the house are added one at a time with "Add device" on the
+consumer or heat pump in the house are added one at a time with "Add device" on the
 integration page (config sub-entries) and changed or removed with their own
 menu there. The integration itself only
 has the choice for the diagnostic sensors (also with Configure).
@@ -35,9 +35,12 @@ from .const import (
     CONF_BATTERY_CHARGE_SENSORS,
     CONF_BATTERY_DISCHARGE_SENSORS,
     CONF_DIAGNOSTIC_SENSORS,
+    CONF_ENERGY_SENSORS,
     CONF_GRID_EXPORT_SENSOR,
     CONF_GRID_IMPORT_SENSOR,
     CONF_MAX_SPREAD_MINUTES,
+    CONF_MODE_ENTITIES,
+    CONF_STANDBY_POWER,
     DEFAULT_SPREAD_MINUTES,
     DOMAIN,
     MAX_SPREAD_MINUTES_LIMIT,
@@ -48,15 +51,18 @@ from .cost import price_factor
 from .engine import UNIT_TO_KWH
 from .units import (
     CONF_KIND,
+    CONSUMER_KINDS,
     KIND_BATTERY,
     KIND_CONSUMER,
     KIND_GRID,
+    KIND_HEAT_PUMP,
     KIND_HOUSE,
     KIND_METERS,
     KIND_PRICED_FLOWS,
     KIND_SOLAR,
     SUBENTRY_TYPE,
     grid_subentry,
+    parse_standby_power,
     spread_minutes,
 )
 
@@ -268,20 +274,38 @@ def _device_schema(hass: HomeAssistant, kind: str, defaults: dict[str, Any]) -> 
         fields[
             vol.Required(CONF_NAME, description={"suggested_value": defaults.get(CONF_NAME)})
         ] = selector.TextSelector()
-    if kind in (KIND_SOLAR, KIND_BATTERY, KIND_CONSUMER):
+    if kind in (KIND_SOLAR, KIND_BATTERY, *CONSUMER_KINDS):
         # One meter per field (stored as a list of one)
         for key in KIND_METERS[kind]:
             current = _single(defaults.get(key))
             fields[vol.Optional(key, description={"suggested_value": current})] = meter_selector(
                 hass, current, multiple=False
             )
-    if kind == KIND_CONSUMER:
+    if kind in CONSUMER_KINDS:
         fields[
             vol.Required(
                 CONF_MAX_SPREAD_MINUTES,
                 default=spread_minutes(defaults.get(CONF_MAX_SPREAD_MINUTES)),
             )
         ] = SPREAD_SELECTOR
+    if kind == KIND_HEAT_PUMP:
+        fields[
+            vol.Optional(
+                CONF_MODE_ENTITIES,
+                description={"suggested_value": defaults.get(CONF_MODE_ENTITIES)},
+            )
+        ] = MODE_SELECTOR
+        fields[
+            vol.Optional(
+                CONF_STANDBY_POWER,
+                description={"suggested_value": defaults.get(CONF_STANDBY_POWER)},
+            )
+        ] = STANDBY_SELECTOR
+        fields[
+            vol.Required(
+                CONF_ENERGY_SENSORS, default=bool(defaults.get(CONF_ENERGY_SENSORS, False))
+            )
+        ] = selector.BooleanSelector()
     fields.update(_price_fields(hass, KIND_PRICED_FLOWS[kind], defaults))
     return vol.Schema(fields)
 
@@ -293,6 +317,24 @@ SPREAD_SELECTOR = selector.NumberSelector(
         step=1,
         mode=selector.NumberSelectorMode.BOX,
         unit_of_measurement="min",
+    )
+)
+
+
+# The entities that tell the mode of a heat pump
+MODE_SELECTOR = selector.EntitySelector(
+    selector.EntitySelectorConfig(
+        domain=["climate", "sensor", "select", "input_select"], multiple=True
+    )
+)
+
+STANDBY_SELECTOR = selector.NumberSelector(
+    selector.NumberSelectorConfig(
+        min=0,
+        max=5000,
+        step=1,
+        mode=selector.NumberSelectorMode.BOX,
+        unit_of_measurement="W",
     )
 )
 
@@ -309,7 +351,7 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Choose what to add (the grid only once)."""
-        options = [KIND_SOLAR, KIND_BATTERY, KIND_CONSUMER]
+        options = [KIND_SOLAR, KIND_BATTERY, KIND_CONSUMER, KIND_HEAT_PUMP]
         if grid_subentry(self._get_entry()) is None:
             options.insert(0, KIND_GRID)
         return self.async_show_menu(step_id="user", menu_options=options)
@@ -337,6 +379,12 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Add a consumer in the house (a car charger, a heat pump)."""
         return await self._async_device_form(KIND_CONSUMER, user_input)
+
+    async def async_step_heat_pump(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Add a heat pump or airco: a consumer with its energy per mode."""
+        return await self._async_device_form(KIND_HEAT_PUMP, user_input)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -377,6 +425,12 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
         """Form of a consumer when it is changed."""
         return await self.async_step_reconfigure(user_input)
 
+    async def async_step_reconfigure_heat_pump(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Form of a heat pump when it is changed."""
+        return await self.async_step_reconfigure(user_input)
+
     @property
     def _reconfiguring(self) -> bool:
         return self.source == "reconfigure"
@@ -399,6 +453,8 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
                 errors[CONF_NAME] = "name_not_unique"
             if not any(values[key] for key in meter_keys):
                 errors["base"] = "no_meters"
+            if kind == KIND_HEAT_PUMP and not values[CONF_MODE_ENTITIES]:
+                errors[CONF_MODE_ENTITIES] = "no_mode_entities"
             if kind == KIND_BATTERY and set(values[CONF_BATTERY_CHARGE_SENSORS]) & set(
                 values[CONF_BATTERY_DISCHARGE_SENSORS]
             ):
@@ -441,10 +497,18 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
                         for key in KIND_METERS[kind]
                     },
                 }
-                if kind == KIND_CONSUMER:
+                if kind in CONSUMER_KINDS:
                     values[CONF_MAX_SPREAD_MINUTES] = spread_minutes(
                         flat.get(CONF_MAX_SPREAD_MINUTES, DEFAULT_SPREAD_MINUTES)
                     )
+                if kind == KIND_HEAT_PUMP:
+                    entities = flat.get(CONF_MODE_ENTITIES) or []
+                    values[CONF_MODE_ENTITIES] = list(
+                        dict.fromkeys([entities] if isinstance(entities, str) else entities)
+                    )
+                    if (power := parse_standby_power(flat.get(CONF_STANDBY_POWER))) is not None:
+                        values[CONF_STANDBY_POWER] = power
+                    values[CONF_ENERGY_SENSORS] = bool(flat.get(CONF_ENERGY_SENSORS, False))
             errors = {
                 **self._validate(kind, values),
                 **_validate_prices(self.hass, KIND_PRICED_FLOWS[kind], prices),

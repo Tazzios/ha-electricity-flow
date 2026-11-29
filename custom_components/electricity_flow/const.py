@@ -90,3 +90,19 @@ CONF_DIAGNOSTIC_SENSORS: Final = "diagnostic_sensors"
 
 # Key of the total cost sensors of a device (all its flows together)
 TOTAL_KEY: Final = "total"
+
+# A heat pump: a consumer whose energy is divided over the modes it runs in
+# Entities that tell the mode (climate, or a sensor/select with the mode)
+CONF_MODE_ENTITIES: Final = "mode_entities"
+# Optional: a minute with an average power below this (W) counts as stand-by
+CONF_STANDBY_POWER: Final = "standby_power"
+# Option: also make kWh sensors per mode for the day and the month
+CONF_ENERGY_SENSORS: Final = "energy_sensors"
+
+MODE_COOLING: Final = "cooling"
+MODE_HEATING: Final = "heating"
+MODE_OTHER: Final = "other"
+MODE_STANDBY: Final = "standby"
+MODES: Final = (MODE_COOLING, MODE_HEATING, MODE_OTHER, MODE_STANDBY)
+# An unavailable mode entity keeps its last mode this long, then it is "other"
+MODE_UNAVAILABLE_SECONDS: Final = 5 * 60

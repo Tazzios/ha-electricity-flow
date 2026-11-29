@@ -9,7 +9,9 @@ together make the totals.
 A consumer (a car charger, a heat pump) has one meter of a device in the
 house. It is not part of the flow calculation: per minute it gets its share
 of the flows to the house. What the consumers do not measure is "rest of
-house".
+house". A heat pump is a consumer whose energy is also divided over the mode
+it runs in (cooling, heating, other, stand-by), told by climate entities or a
+mode sensor.
 
 Prices are set at the source of a flow: the solar set for solar to
 home/grid/battery, the grid for grid to home/battery and the battery for
@@ -28,10 +30,13 @@ from .const import (
     CONF_BATTERY_CHARGE_SENSORS,
     CONF_BATTERY_DISCHARGE_SENSORS,
     CONF_CONSUMER_SENSORS,
+    CONF_ENERGY_SENSORS,
     CONF_GRID_EXPORT_SENSOR,
     CONF_GRID_IMPORT_SENSOR,
     CONF_MAX_SPREAD_MINUTES,
+    CONF_MODE_ENTITIES,
     CONF_SOLAR_SENSORS,
+    CONF_STANDBY_POWER,
     CONSUMPTION_KEY,
     DEFAULT_SPREAD_MINUTES,
     HOME_FLOWS,
@@ -48,6 +53,10 @@ KIND_GRID = "grid"
 KIND_SOLAR = "solar"
 KIND_BATTERY = "battery"
 KIND_CONSUMER = "consumer"
+# A consumer with its energy per mode (cooling, heating, other, stand-by)
+KIND_HEAT_PUMP = "heat_pump"
+# Kinds that get their share of the house
+CONSUMER_KINDS = (KIND_CONSUMER, KIND_HEAT_PUMP)
 # The house: made automatically, has the house costs and the totals
 KIND_HOUSE = "house"
 HOUSE_TITLES = {"nl": "Huis", "de": "Haus"}
@@ -59,6 +68,7 @@ KIND_PRICED_FLOWS: dict[str, tuple[str, ...]] = {
     KIND_BATTERY: ("battery_to_home", "battery_to_grid"),
     # A consumer pays the prices of the sources of the flows to the house
     KIND_CONSUMER: (),
+    KIND_HEAT_PUMP: (),
 }
 # Flows of a device (its kWh and cost sensors)
 KIND_FLOWS: dict[str, tuple[str, ...]] = {
@@ -66,6 +76,7 @@ KIND_FLOWS: dict[str, tuple[str, ...]] = {
     KIND_SOLAR: ("solar_to_home", "solar_to_grid", "solar_to_battery"),
     KIND_BATTERY: ("battery_to_home", "battery_to_grid", "solar_to_battery", "grid_to_battery"),
     KIND_CONSUMER: (*HOME_FLOWS, CONSUMPTION_KEY),
+    KIND_HEAT_PUMP: (*HOME_FLOWS, CONSUMPTION_KEY),
 }
 # The device that sets the price of a flow
 FLOW_SOURCE: dict[str, str] = {
@@ -78,12 +89,13 @@ KIND_METERS: dict[str, tuple[str, ...]] = {
     KIND_SOLAR: (CONF_SOLAR_SENSORS,),
     KIND_BATTERY: (CONF_BATTERY_CHARGE_SENSORS, CONF_BATTERY_DISCHARGE_SENSORS),
     KIND_CONSUMER: (CONF_CONSUMER_SENSORS,),
+    KIND_HEAT_PUMP: (CONF_CONSUMER_SENSORS,),
 }
 
 
 @dataclass(frozen=True, slots=True)
 class Unit:
-    """The grid, a solar set, a battery or a consumer with its meters."""
+    """The grid, a solar set, a battery, a consumer or a heat pump with its meters."""
 
     id: str  # the sub-entry id, stays the same when the name changes
     kind: str
@@ -96,6 +108,16 @@ class Unit:
     spread_seconds: int = DEFAULT_SPREAD_MINUTES * 60
     # flow key -> price source (entity id or "template:" + template)
     prices: dict[str, str] = field(default_factory=dict)
+    # A heat pump: the entities that tell its mode, the stand-by power (W)
+    # and whether it has kWh sensors per mode for the day and month
+    mode_entities: tuple[str, ...] = ()
+    standby_power: float | None = None
+    energy_sensors: bool = False
+
+    @property
+    def is_consumer(self) -> bool:
+        """Return whether the device gets its share of the house (a consumer or heat pump)."""
+        return self.kind in CONSUMER_KINDS
 
 
 def prices_from_config(
@@ -124,6 +146,15 @@ def spread_minutes(value: Any) -> int:
     return min(max(minutes, 1), MAX_SPREAD_MINUTES_LIMIT)
 
 
+def parse_standby_power(value: Any) -> float | None:
+    """Return the stand-by power of a heat pump in W (None when not set)."""
+    try:
+        power = float(value)
+    except (TypeError, ValueError):
+        return None
+    return power if power > 0 else None
+
+
 def unit_from_subentry(subentry: ConfigSubentry) -> Unit | None:
     """Return the unit of a sub-entry (None for an unknown kind)."""
     data = subentry.data
@@ -140,6 +171,9 @@ def unit_from_subentry(subentry: ConfigSubentry) -> Unit | None:
         consumption=tuple(data.get(CONF_CONSUMER_SENSORS, [])),
         spread_seconds=spread_minutes(data.get(CONF_MAX_SPREAD_MINUTES)) * 60,
         prices=prices_from_config(dict(data), KIND_PRICED_FLOWS[kind]),
+        mode_entities=tuple(data.get(CONF_MODE_ENTITIES, [])),
+        standby_power=parse_standby_power(data.get(CONF_STANDBY_POWER)),
+        energy_sensors=bool(data.get(CONF_ENERGY_SENSORS, False)),
     )
 
 

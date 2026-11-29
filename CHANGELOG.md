@@ -3,6 +3,29 @@
 All notable changes per version. Versions without a release were test versions on the
 way to the next release.
 
+## 0.13.0 - unreleased
+
+Nothing changes until you add a heat pump.
+
+### Added
+- **Heat pump**: add a heat pump or airco with **Add device → Heat pump**. It is a
+  consumer with one energy meter, whose energy is also divided over the mode it runs in:
+  **cooling**, **heating**, **other** or **stand-by**, every minute by the seconds in each
+  mode. Each mode gets the same mix of solar, battery and grid as the house in that minute.
+- The mode comes from one or more climate entities (their `hvac_action` when they have one,
+  otherwise their mode) or from a sensor or select with the mode as state (`cool`, `heat`,
+  `off`, `Koelen`, `Verwarmen`, `Standby`, ...). With more than one, cooling wins over
+  heating and heating over other; it is stand-by only when all are off. Fan, dry and auto
+  count as other. An unavailable entity keeps its mode for 5 minutes, then it is other.
+- Optional **stand-by power** (W): a minute with an average power below it is stand-by,
+  whatever the mode.
+- Sensors per heat pump: its mode now (`sensor.ef_<name>_mode`), the cost per mode for
+  today and this month (`sensor.ef_price_<name>_heating_day`, also `cooling`, `other`,
+  `standby`), next to its total `sensor.ef_price_<name>_day`. With the option **kWh sensors
+  per day and month**: `sensor.ef_kwh_<name>_day` and `sensor.ef_kwh_<name>_<mode>_day`
+  (also `_month`). With the diagnostic sensors also the kWh per mode in the quarter.
+- The modes together are exactly the total of the heat pump.
+
 ## 0.12.1 - unreleased
 
 Existing sensors get their new entity id by themselves (with their history). Update

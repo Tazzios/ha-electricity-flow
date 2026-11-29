@@ -164,6 +164,8 @@ class QuarterBooking:
     unit_costs: dict[str, dict[str, QuarterCost]] = field(default_factory=dict)
     # Total of every device (None when none of its flows had a price)
     unit_totals: dict[str, float | None] = field(default_factory=dict)
+    # kWh of the heat pumps: unit id -> "total" or a mode -> kWh
+    unit_energy: dict[str, dict[str, float]] = field(default_factory=dict)
 
 
 def signed_total(parts: list[tuple[int, QuarterCost]]) -> float | None:
