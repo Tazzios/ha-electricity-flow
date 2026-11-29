@@ -339,13 +339,12 @@ MODE_SENSOR_SELECTOR = selector.EntitySelector(
     selector.EntitySelectorConfig(domain=["sensor", "select", "input_select"])
 )
 
-# A slider: the frontend shows its label as a heading, like the entity fields
 STANDBY_SELECTOR = selector.NumberSelector(
     selector.NumberSelectorConfig(
         min=0,
-        max=300,
-        step=5,
-        mode=selector.NumberSelectorMode.SLIDER,
+        max=5000,
+        step=1,
+        mode=selector.NumberSelectorMode.BOX,
         unit_of_measurement="W",
     )
 )

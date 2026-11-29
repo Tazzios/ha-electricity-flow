@@ -3,18 +3,6 @@
 All notable changes per version. Versions without a release were test versions on the
 way to the next release.
 
-## 0.13.4 - unreleased
-
-### Changed
-- The cost sensors show the sign of the currency of Home Assistant as icon (for example
-  € for EUR, $ for USD), instead of a cash icon.
-
-## 0.13.2 - 0.13.3 - unreleased
-
-### Fixed
-- The stand-by power of a heat pump is a slider (0 to 300 W, 0 = off) with its label as a
-  heading, like the other fields on that page.
-
 ## 0.13.1 - unreleased
 
 Nothing changes for existing devices: the new option is off.
@@ -31,6 +19,9 @@ Nothing changes for existing devices: the new option is off.
   integration finds the active mode from them), an optional **mode sensor** and the
   stand-by power. A mode sensor wins over the climate devices; while it is unavailable
   the climate devices count.
+- The stand-by power of a heat pump starts at 0 (= off).
+- The cost sensors show the sign of the currency of Home Assistant as icon (for example
+  € for EUR, $ for USD), instead of a cash icon.
 
 ## 0.13.0 - unreleased
 
