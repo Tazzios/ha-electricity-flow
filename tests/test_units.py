@@ -333,7 +333,7 @@ async def test_add_change_and_remove_device(hass: HomeAssistant) -> None:
     )
     assert result["type"] is FlowResultType.MENU
     # The grid is already there, so it is not offered again
-    assert result["menu_options"] == ["solar", "battery", "consumer"]
+    assert result["menu_options"] == ["solar", "battery", "consumer", "heat_pump"]
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"next_step_id": "battery"}
     )

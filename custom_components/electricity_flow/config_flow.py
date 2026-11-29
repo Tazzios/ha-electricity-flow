@@ -1,7 +1,7 @@
 """Config flow for the Electricity Flow integration.
 
 Like ha-power-insight: the grid, every solar set, every battery and every
-consumer in the house are added one at a time with "Add device" on the
+consumer or heat pump in the house are added one at a time with "Add device" on the
 integration page (config sub-entries) and changed or removed with their own
 menu there. The integration itself only
 has the choice for the diagnostic sensors (also with Configure).
@@ -34,10 +34,15 @@ from homeassistant.helpers.template import Template
 from .const import (
     CONF_BATTERY_CHARGE_SENSORS,
     CONF_BATTERY_DISCHARGE_SENSORS,
+    CONF_CLIMATE_ENTITIES,
     CONF_DIAGNOSTIC_SENSORS,
+    CONF_ENERGY_SENSORS,
     CONF_GRID_EXPORT_SENSOR,
     CONF_GRID_IMPORT_SENSOR,
     CONF_MAX_SPREAD_MINUTES,
+    CONF_MODE_ENTITIES,
+    CONF_MODE_SENSOR,
+    CONF_STANDBY_POWER,
     DEFAULT_SPREAD_MINUTES,
     DOMAIN,
     MAX_SPREAD_MINUTES_LIMIT,
@@ -48,15 +53,19 @@ from .cost import price_factor
 from .engine import UNIT_TO_KWH
 from .units import (
     CONF_KIND,
+    CONSUMER_KINDS,
     KIND_BATTERY,
     KIND_CONSUMER,
     KIND_GRID,
+    KIND_HEAT_PUMP,
     KIND_HOUSE,
     KIND_METERS,
     KIND_PRICED_FLOWS,
     KIND_SOLAR,
     SUBENTRY_TYPE,
     grid_subentry,
+    mode_settings,
+    parse_standby_power,
     spread_minutes,
 )
 
@@ -268,22 +277,46 @@ def _device_schema(hass: HomeAssistant, kind: str, defaults: dict[str, Any]) -> 
         fields[
             vol.Required(CONF_NAME, description={"suggested_value": defaults.get(CONF_NAME)})
         ] = selector.TextSelector()
-    if kind in (KIND_SOLAR, KIND_BATTERY, KIND_CONSUMER):
+    if kind in (KIND_SOLAR, KIND_BATTERY, *CONSUMER_KINDS):
         # One meter per field (stored as a list of one)
         for key in KIND_METERS[kind]:
             current = _single(defaults.get(key))
             fields[vol.Optional(key, description={"suggested_value": current})] = meter_selector(
                 hass, current, multiple=False
             )
-    if kind == KIND_CONSUMER:
+    if kind in CONSUMER_KINDS:
         fields[
             vol.Required(
                 CONF_MAX_SPREAD_MINUTES,
                 default=spread_minutes(defaults.get(CONF_MAX_SPREAD_MINUTES)),
             )
         ] = SPREAD_SELECTOR
+    # kWh sensors of the device for the day and month (every kind)
+    fields[
+        vol.Required(CONF_ENERGY_SENSORS, default=bool(defaults.get(CONF_ENERGY_SENSORS, False)))
+    ] = selector.BooleanSelector()
     fields.update(_price_fields(hass, KIND_PRICED_FLOWS[kind], defaults))
     return vol.Schema(fields)
+
+
+def _modes_schema(defaults: dict[str, Any]) -> Any:
+    """Second page of a heat pump: how its mode is found, and the stand-by power."""
+    climates, sensor = mode_settings(defaults)
+    return vol.Schema(
+        {
+            vol.Optional(
+                CONF_CLIMATE_ENTITIES, description={"suggested_value": climates or None}
+            ): CLIMATE_SELECTOR,
+            vol.Optional(CONF_MODE_SENSOR, description={"suggested_value": sensor}): (
+                MODE_SENSOR_SELECTOR
+            ),
+            # A default (0 = off) so the field always shows its label
+            vol.Optional(
+                CONF_STANDBY_POWER,
+                default=parse_standby_power(defaults.get(CONF_STANDBY_POWER)) or 0,
+            ): STANDBY_SELECTOR,
+        }
+    )
 
 
 SPREAD_SELECTOR = selector.NumberSelector(
@@ -297,6 +330,26 @@ SPREAD_SELECTOR = selector.NumberSelector(
 )
 
 
+# The climate entities of a heat pump (the integration finds the mode from them)
+CLIMATE_SELECTOR = selector.EntitySelector(
+    selector.EntitySelectorConfig(domain="climate", multiple=True)
+)
+# Optional: a sensor or select whose state is the mode
+MODE_SENSOR_SELECTOR = selector.EntitySelector(
+    selector.EntitySelectorConfig(domain=["sensor", "select", "input_select"])
+)
+
+STANDBY_SELECTOR = selector.NumberSelector(
+    selector.NumberSelectorConfig(
+        min=0,
+        max=5000,
+        step=1,
+        mode=selector.NumberSelectorMode.BOX,
+        unit_of_measurement="W",
+    )
+)
+
+
 def _single(value: Any) -> str | None:
     """Return the one meter of a solar or battery field (stored as a list)."""
     if isinstance(value, list):
@@ -305,11 +358,14 @@ def _single(value: Any) -> str | None:
 
 
 class DeviceSubentryFlow(ConfigSubentryFlow):
-    """Add or change the grid, a solar set, a battery or a consumer."""
+    """Add or change the grid, a solar set, a battery, a consumer or a heat pump."""
+
+    # A heat pump: the title and data of the first page, until the second is done
+    _pending: tuple[str, dict[str, Any]] | None = None
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Choose what to add (the grid only once)."""
-        options = [KIND_SOLAR, KIND_BATTERY, KIND_CONSUMER]
+        options = [KIND_SOLAR, KIND_BATTERY, KIND_CONSUMER, KIND_HEAT_PUMP]
         if grid_subentry(self._get_entry()) is None:
             options.insert(0, KIND_GRID)
         return self.async_show_menu(step_id="user", menu_options=options)
@@ -337,6 +393,12 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Add a consumer in the house (a car charger, a heat pump)."""
         return await self._async_device_form(KIND_CONSUMER, user_input)
+
+    async def async_step_heat_pump(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Add a heat pump or airco: a consumer with its energy per mode."""
+        return await self._async_device_form(KIND_HEAT_PUMP, user_input)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -376,6 +438,64 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Form of a consumer when it is changed."""
         return await self.async_step_reconfigure(user_input)
+
+    async def async_step_reconfigure_heat_pump(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Form of a heat pump when it is changed."""
+        return await self.async_step_reconfigure(user_input)
+
+    async def async_step_heat_pump_modes(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Second page of a new heat pump: its mode and stand-by power."""
+        return await self._async_modes_form(user_input, "heat_pump_modes")
+
+    async def async_step_reconfigure_heat_pump_modes(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Second page of a heat pump when it is changed."""
+        return await self._async_modes_form(user_input, "reconfigure_heat_pump_modes")
+
+    async def _async_modes_form(
+        self, user_input: dict[str, Any] | None, step_id: str
+    ) -> SubentryFlowResult:
+        if self._pending is None:
+            return await self.async_step_user()
+        title, data = self._pending
+        if user_input is None:
+            defaults = dict(self._get_reconfigure_subentry().data) if self._reconfiguring else {}
+            return self.async_show_form(
+                step_id=step_id,
+                data_schema=_modes_schema(defaults),
+                description_placeholders={"name": title},
+            )
+        climates = user_input.get(CONF_CLIMATE_ENTITIES) or []
+        data = {
+            **data,
+            CONF_CLIMATE_ENTITIES: list(
+                dict.fromkeys([climates] if isinstance(climates, str) else climates)
+            ),
+        }
+        data.pop(CONF_MODE_ENTITIES, None)
+        if sensor := user_input.get(CONF_MODE_SENSOR):
+            data[CONF_MODE_SENSOR] = sensor
+        if (power := parse_standby_power(user_input.get(CONF_STANDBY_POWER))) is not None:
+            data[CONF_STANDBY_POWER] = power
+        self._pending = None
+        return self._async_save(title, data)
+
+    def _async_save(self, title: str, data: dict[str, Any]) -> SubentryFlowResult:
+        """Create the device, or change it (and close the form)."""
+        if self._reconfiguring:
+            subentry = self._get_reconfigure_subentry()
+            return self.async_update_and_abort(
+                self._get_entry(),
+                subentry,
+                title=subentry.title if data.get(CONF_KIND) == KIND_GRID else title,
+                data=data,
+            )
+        return self.async_create_entry(title=title, data=data)
 
     @property
     def _reconfiguring(self) -> bool:
@@ -441,10 +561,11 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
                         for key in KIND_METERS[kind]
                     },
                 }
-                if kind == KIND_CONSUMER:
+                if kind in CONSUMER_KINDS:
                     values[CONF_MAX_SPREAD_MINUTES] = spread_minutes(
                         flat.get(CONF_MAX_SPREAD_MINUTES, DEFAULT_SPREAD_MINUTES)
                     )
+            values[CONF_ENERGY_SENSORS] = bool(flat.get(CONF_ENERGY_SENSORS, False))
             errors = {
                 **self._validate(kind, values),
                 **_validate_prices(self.hass, KIND_PRICED_FLOWS[kind], prices),
@@ -456,15 +577,11 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
                 else:
                     title = str(values.pop(CONF_NAME))
                 data = {CONF_KIND: kind, **values}
-                if self._reconfiguring:
-                    subentry = self._get_reconfigure_subentry()
-                    return self.async_update_and_abort(
-                        self._get_entry(),
-                        subentry,
-                        title=subentry.title if kind == KIND_GRID else title,
-                        data=data,
-                    )
-                return self.async_create_entry(title=title, data=data)
+                if kind == KIND_HEAT_PUMP:
+                    # The mode and stand-by power on a second page
+                    self._pending = (title, data)
+                    return await self._async_modes_form(None, f"{step_id or kind}_modes")
+                return self._async_save(title, data)
             defaults = values
         return self.async_show_form(
             step_id=step_id or kind,

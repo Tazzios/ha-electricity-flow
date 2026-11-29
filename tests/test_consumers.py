@@ -214,6 +214,7 @@ async def test_add_and_change_consumer(hass: HomeAssistant, freezer: FrozenDateT
         "kind": "consumer",
         "consumer_sensors": ["sensor.charger"],
         "max_spread_minutes": 15,
+        "energy_sensors": False,
     }
     await hass.async_block_till_done()
     assert hass.states.get("sensor.ef_output_laadpaal_kwh") is not None

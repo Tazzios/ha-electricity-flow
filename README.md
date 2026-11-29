@@ -40,6 +40,12 @@ your installation one device at a time with **Add device** on the integration pa
 - **Consumer**: a device in the house with its own energy meter (a car charger, a heat
   pump), with a name and the maximum spread of its readings (for a slow meter). It has
   no prices: it pays the prices of the sources of the house.
+- **Heat pump**: a consumer (a heat pump or airco) whose energy is also divided over the
+  mode it runs in: cooling, heating, other or stand-by. On a second page: its climate
+  devices (the integration finds the active mode from them), optionally a sensor or select
+  with the mode as state, and a stand-by power (a minute below it counts as stand-by).
+
+Every device has the option **kWh sensors per day and month**.
 
 Every price is set at the source of the flow, as a price entity or as a template.
 Only energy sensors (Wh, kWh or MWh) can be selected as meter and only prices per energy
@@ -68,6 +74,13 @@ With prices set, the devices get cost sensors for today and for this month:
   energy fed back (solar and battery to grid, at their price). It can go down.
 - **Consumer**: as total what it used, at the prices of the sources. With consumers, the
   House also gets the cost of the **rest of house** (`sensor.ef_price_rest_day`).
+- **Heat pump**: like a consumer, and per mode: `sensor.ef_price_<name>_cooling_day`
+  (also `heating`, `other`, `standby` and `_month`) and its mode now
+  (`sensor.ef_<name>_mode`).
+
+With the option **kWh sensors per day and month** a device also gets its kWh of today and
+this month per flow (`sensor.ef_kwh_<name>_<flow>_day`), a consumer what it used
+(`sensor.ef_kwh_<name>_day`) and a heat pump also per mode (`sensor.ef_kwh_<name>_heating_day`).
 
 The entity ids start with `sensor.ef_` and the name of the device, for example
 `sensor.ef_marstek_price_battery_home_day`; the total of a device is named after it, for

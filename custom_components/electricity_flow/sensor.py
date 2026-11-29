@@ -26,6 +26,8 @@ from .const import (
     CONF_DIAGNOSTIC_SENSORS,
     CONSUMPTION_KEY,
     DOMAIN,
+    HOME_FLOWS,
+    MODES,
     OUTPUT_KEYS,
     OUTPUT_PRECISION,
     REST_KEY,
@@ -37,10 +39,14 @@ from .issues import TEMPLATE_PREFIX
 from .naming import (
     consumer_energy_entity_id,
     cost_entity_id,
+    device_energy_entity_id,
     energy_entity_id,
+    mode_cost_entity_id,
+    mode_entity_id,
+    mode_quarter_entity_id,
     total_entity_id,
 )
-from .units import KIND_CONSUMER, KIND_FLOWS, Unit, house_subentry
+from .units import KIND_CONSUMER, KIND_FLOWS, KIND_HEAT_PUMP, Unit, house_subentry
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -121,14 +127,14 @@ def unit_descriptions(unit: Unit) -> list[ElectricityFlowSensorDescription]:
         replace(
             _OUTPUTS_BY_KEY[key],
             value_fn=_unit_value_fn(unit.id, key),
-            translation_key=f"consumer_{key}" if unit.kind == KIND_CONSUMER else key,
+            translation_key=f"consumer_{key}" if unit.is_consumer else key,
         )
         for key in KIND_FLOWS[unit.kind]
     ]
 
 
 def _unit_energy_entity_id(unit: Unit, key: str) -> str:
-    if unit.kind == KIND_CONSUMER:
+    if unit.is_consumer:
         return consumer_energy_entity_id(key, unit.name)
     return energy_entity_id(key, unit.name)
 
@@ -201,6 +207,12 @@ async def async_setup_entry(
         if engine.unit_has_total(unit):
             keys.append(TOTAL_KEY)
         unit_sensors += _cost_sensors(engine, entry, unit.id, unit_dev, currency, keys, unit.name)
+        if unit.kind == KIND_HEAT_PUMP:
+            unit_sensors += _heat_pump_sensors(
+                engine, entry, unit, unit_dev, currency, diagnostic=diagnostic
+            )
+        if unit.energy_sensors:
+            unit_sensors += _energy_sensors(engine, entry, unit, unit_dev)
         groups.append((unit_sensors, unit.id))
 
     # Remove the sensors that are not made any more
@@ -221,6 +233,105 @@ async def async_setup_entry(
             async_add_entities(group)
         else:
             async_add_entities(group, config_subentry_id=subentry_id)
+
+
+def _heat_pump_sensors(
+    engine: ElectricityFlowEngine,
+    entry: ElectricityFlowConfigEntry,
+    unit: Unit,
+    device: DeviceInfo,
+    currency: str,
+    *,
+    diagnostic: bool,
+) -> list[SensorEntity]:
+    """Return the extra sensors of a heat pump.
+
+    Its mode, the costs per mode (when the house has costs) and, with the
+    diagnostic sensors, the kWh per mode in the current quarter.
+    """
+    sensors: list[SensorEntity] = [
+        _with_entity_id(
+            ElectricityFlowModeSensor(engine, entry, unit, device), mode_entity_id(unit.name)
+        )
+    ]
+    if engine.unit_has_total(unit):
+        for mode in MODES:
+            for period in (PERIOD_DAY, PERIOD_MONTH):
+                sensor = ElectricityFlowCostSensor(
+                    engine, entry, mode, period, currency, device, unit.id
+                )
+                sensor._attr_translation_key = f"heat_pump_{mode}_cost_{period}"
+                sensor._attr_translation_placeholders = {"currency": currency, "name": unit.name}
+                sensors.append(
+                    _with_entity_id(sensor, mode_cost_entity_id(mode, period, unit.name))
+                )
+    if diagnostic:
+        for mode in MODES:
+            description = _period_sensor(mode, _mode_value_fn(unit.id, mode))
+            sensors.append(
+                _with_entity_id(
+                    ElectricityFlowSensor(
+                        engine,
+                        f"{entry.entry_id}_{unit.id}_{mode}",
+                        device,
+                        replace(description, translation_key=f"heat_pump_{mode}"),
+                        {"name": unit.name},
+                    ),
+                    mode_quarter_entity_id(mode, unit.name),
+                )
+            )
+    return sensors
+
+
+def energy_keys(unit: Unit) -> list[str]:
+    """Return the keys of the kWh sensors of a device for the day and month.
+
+    A consumer: what it used ("total") and its share of every flow to home, a
+    heat pump also every mode. Another device: its flows.
+    """
+    if not unit.is_consumer:
+        return list(KIND_FLOWS[unit.kind])
+    modes = MODES if unit.kind == KIND_HEAT_PUMP else ()
+    return [TOTAL_KEY, *modes, *HOME_FLOWS]
+
+
+def _energy_sensors(
+    engine: ElectricityFlowEngine,
+    entry: ElectricityFlowConfigEntry,
+    unit: Unit,
+    device: DeviceInfo,
+) -> list[SensorEntity]:
+    """Return the kWh sensors of a device for today and this month."""
+    sensors: list[SensorEntity] = []
+    for key in energy_keys(unit):
+        if key == TOTAL_KEY:
+            translation_key = "total_energy"
+        elif key in MODES:
+            translation_key = f"heat_pump_{key}_energy"
+        elif unit.is_consumer:
+            translation_key = f"consumer_{key}_energy"
+        else:
+            translation_key = f"{key}_energy"
+        for period in (PERIOD_DAY, PERIOD_MONTH):
+            energy = ElectricityFlowEnergySensor(engine, entry, key, period, device, unit.id)
+            energy._attr_translation_key = f"{translation_key}_{period}"
+            energy._attr_translation_placeholders = {"name": unit.name}
+            sensors.append(
+                _with_entity_id(
+                    energy,
+                    device_energy_entity_id(key, period, unit.name, consumer=unit.is_consumer),
+                )
+            )
+    return sensors
+
+
+def _mode_value_fn(unit_id: str, mode: str) -> Callable[[ElectricityFlowEngine], float]:
+    """Return a value function that reads the kWh of a mode of a heat pump."""
+
+    def value_fn(engine: ElectricityFlowEngine) -> float:
+        return engine.mode_results.get(unit_id, {}).get(mode, 0.0)
+
+    return value_fn
 
 
 def sorted_keys(keys: Iterable[str]) -> list[str]:
@@ -392,6 +503,7 @@ class ElectricityFlowCostSensor(RestoreSensor):
     async def async_added_to_hass(self) -> None:
         """Restore the total and listen for finished quarters."""
         self._attr_native_unit_of_measurement = self.hass.config.currency
+        self._attr_icon = currency_icon(self.hass.config.currency)
         last_state = await self.async_get_last_state()
         last_data = await self.async_get_last_sensor_data()
         if last_state is not None and last_data is not None:
@@ -480,6 +592,84 @@ class ElectricityFlowCostSensor(RestoreSensor):
         }
 
 
+class ElectricityFlowEnergySensor(ElectricityFlowCostSensor):
+    """kWh of a device (a flow, a mode or what it used), summed per day or month."""
+
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_suggested_display_precision = OUTPUT_PRECISION
+    _unrecorded_attributes = frozenset({"last_quarter_start", "last_quarter_kwh"})
+
+    def __init__(
+        self,
+        engine: ElectricityFlowEngine,
+        entry: ElectricityFlowConfigEntry,
+        key: str,
+        period: str,
+        device: DeviceInfo,
+        unit_id: str,
+    ) -> None:
+        """Initialize the sensor: key is "total" or a mode."""
+        super().__init__(engine, entry, key, period, "", device, unit_id)
+        self._attr_unique_id = f"{entry.entry_id}_{unit_id}_{key}_energy_{period}"
+        self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the total and listen for finished quarters (in kWh)."""
+        await super().async_added_to_hass()
+        self._attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+        self._attr_icon = None
+
+    def _quarter(self, booking: QuarterBooking) -> tuple[float | None, dict[str, object]] | None:
+        """Return the kWh of this sensor in a finished quarter."""
+        energy = booking.unit_energy.get(self._unit_id or "")
+        if energy is None:
+            return None
+        kwh = energy.get(self._output_key, 0.0)
+        return kwh, {"last_quarter_kwh": round(kwh, OUTPUT_PRECISION) + 0.0}
+
+    @property
+    def native_value(self) -> float:
+        """Return the kWh of the current day or month."""
+        return round(self._total, OUTPUT_PRECISION) + 0.0
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        """Return the details of the last quarter."""
+        return {k: v for k, v in self._last_quarter.items() if k != "last_quarter_cost"}
+
+
+class ElectricityFlowModeSensor(SensorEntity):
+    """The mode of a heat pump now: cooling, heating, other or stand-by."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_translation_key = "heat_pump_mode"
+
+    def __init__(
+        self,
+        engine: ElectricityFlowEngine,
+        entry: ElectricityFlowConfigEntry,
+        unit: Unit,
+        device: DeviceInfo,
+    ) -> None:
+        """Initialize the sensor."""
+        self._engine = engine
+        self._unit_id = unit.id
+        self._attr_unique_id = f"{entry.entry_id}_{unit.id}_mode"
+        self._attr_options = list(MODES)
+        self._attr_device_info = device
+
+    async def async_added_to_hass(self) -> None:
+        """Register for updates of the engine."""
+        self.async_on_remove(self._engine.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> str | None:
+        """Return the mode now."""
+        return self._engine.current_mode(self._unit_id)
+
+
 def _price_source_attributes(source: str) -> dict[str, str]:
     """Return the price entity or the price template as attribute."""
     if not source:
@@ -496,3 +686,22 @@ _CURRENCY_SYMBOLS = {"EUR": "€", "USD": "$", "GBP": "£", "JPY": "¥", "INR": 
 def currency_symbol(currency: str) -> str:
     """Return the sign of a currency code (or the code itself)."""
     return _CURRENCY_SYMBOLS.get(currency, currency)
+
+
+# Icon of the cost sensors: the sign of the currency of Home Assistant
+_CURRENCY_ICONS = {
+    "EUR": "mdi:currency-eur",
+    "USD": "mdi:currency-usd",
+    "GBP": "mdi:currency-gbp",
+    "JPY": "mdi:currency-jpy",
+    "INR": "mdi:currency-inr",
+    "CNY": "mdi:currency-cny",
+    "KRW": "mdi:currency-krw",
+    "TRY": "mdi:currency-try",
+    "CHF": "mdi:currency-fra",
+}
+
+
+def currency_icon(currency: str) -> str:
+    """Return the icon of a currency (a cash icon when it has no own sign)."""
+    return _CURRENCY_ICONS.get(currency, "mdi:cash")

@@ -116,6 +116,141 @@
       },
       "consumer_consumption": {
         "name": "kWh quarter – {name}"
+      },
+      "heat_pump_mode": {
+        "name": "Mode",
+        "state": {
+          "cooling": "Cooling",
+          "heating": "Heating",
+          "other": "Other",
+          "standby": "Stand-by"
+        }
+      },
+      "heat_pump_cooling": {
+        "name": "kWh quarter – {name} cooling"
+      },
+      "heat_pump_cooling_cost_day": {
+        "name": "Day {currency} – {name} cooling"
+      },
+      "heat_pump_cooling_cost_month": {
+        "name": "Month {currency} – {name} cooling"
+      },
+      "heat_pump_heating": {
+        "name": "kWh quarter – {name} heating"
+      },
+      "heat_pump_heating_cost_day": {
+        "name": "Day {currency} – {name} heating"
+      },
+      "heat_pump_heating_cost_month": {
+        "name": "Month {currency} – {name} heating"
+      },
+      "heat_pump_other": {
+        "name": "kWh quarter – {name} other"
+      },
+      "heat_pump_other_cost_day": {
+        "name": "Day {currency} – {name} other"
+      },
+      "heat_pump_other_cost_month": {
+        "name": "Month {currency} – {name} other"
+      },
+      "heat_pump_standby": {
+        "name": "kWh quarter – {name} stand-by"
+      },
+      "heat_pump_standby_cost_day": {
+        "name": "Day {currency} – {name} stand-by"
+      },
+      "heat_pump_standby_cost_month": {
+        "name": "Month {currency} – {name} stand-by"
+      },
+      "heat_pump_cooling_energy_day": {
+        "name": "Day kWh – {name} cooling"
+      },
+      "heat_pump_cooling_energy_month": {
+        "name": "Month kWh – {name} cooling"
+      },
+      "heat_pump_heating_energy_day": {
+        "name": "Day kWh – {name} heating"
+      },
+      "heat_pump_heating_energy_month": {
+        "name": "Month kWh – {name} heating"
+      },
+      "heat_pump_other_energy_day": {
+        "name": "Day kWh – {name} other"
+      },
+      "heat_pump_other_energy_month": {
+        "name": "Month kWh – {name} other"
+      },
+      "heat_pump_standby_energy_day": {
+        "name": "Day kWh – {name} stand-by"
+      },
+      "heat_pump_standby_energy_month": {
+        "name": "Month kWh – {name} stand-by"
+      },
+      "total_energy_day": {
+        "name": "Day kWh – {name}"
+      },
+      "solar_to_home_energy_day": {
+        "name": "Day kWh – Solar to home"
+      },
+      "solar_to_grid_energy_day": {
+        "name": "Day kWh – Solar to grid"
+      },
+      "solar_to_battery_energy_day": {
+        "name": "Day kWh – Solar to battery"
+      },
+      "grid_to_home_energy_day": {
+        "name": "Day kWh – Grid to home"
+      },
+      "grid_to_battery_energy_day": {
+        "name": "Day kWh – Grid to battery"
+      },
+      "battery_to_home_energy_day": {
+        "name": "Day kWh – Battery to home"
+      },
+      "battery_to_grid_energy_day": {
+        "name": "Day kWh – Battery to grid"
+      },
+      "consumer_solar_to_home_energy_day": {
+        "name": "Day kWh – Solar to {name}"
+      },
+      "consumer_battery_to_home_energy_day": {
+        "name": "Day kWh – Battery to {name}"
+      },
+      "consumer_grid_to_home_energy_day": {
+        "name": "Day kWh – Grid to {name}"
+      },
+      "total_energy_month": {
+        "name": "Month kWh – {name}"
+      },
+      "solar_to_home_energy_month": {
+        "name": "Month kWh – Solar to home"
+      },
+      "solar_to_grid_energy_month": {
+        "name": "Month kWh – Solar to grid"
+      },
+      "solar_to_battery_energy_month": {
+        "name": "Month kWh – Solar to battery"
+      },
+      "grid_to_home_energy_month": {
+        "name": "Month kWh – Grid to home"
+      },
+      "grid_to_battery_energy_month": {
+        "name": "Month kWh – Grid to battery"
+      },
+      "battery_to_home_energy_month": {
+        "name": "Month kWh – Battery to home"
+      },
+      "battery_to_grid_energy_month": {
+        "name": "Month kWh – Battery to grid"
+      },
+      "consumer_solar_to_home_energy_month": {
+        "name": "Month kWh – Solar to {name}"
+      },
+      "consumer_battery_to_home_energy_month": {
+        "name": "Month kWh – Battery to {name}"
+      },
+      "consumer_grid_to_home_energy_month": {
+        "name": "Month kWh – Grid to {name}"
       }
     }
   },
@@ -172,7 +307,7 @@
       "abort": {
         "reconfigure_successful": "The device has been changed.",
         "grid_already_added": "The grid has already been added. Change it with the menu of the grid device.",
-        "house_nothing_to_change": "The House has no settings. The costs of the House come from the prices on the Grid, your solar sets and batteries. Add a consumer for a device in the house with its own meter."
+        "house_nothing_to_change": "The House has no settings. The costs of the House come from the prices on the Grid, your solar sets and batteries. Add a consumer or heat pump for a device in the house with its own meter."
       },
       "error": {
         "name_required": "Enter a name.",
@@ -195,7 +330,8 @@
             "grid": "Grid connection",
             "solar": "Solar set",
             "battery": "Battery",
-            "consumer": "Consumer (in the house)"
+            "consumer": "Consumer (in the house)",
+            "heat_pump": "Heat pump or airco (per mode)"
           }
         },
         "grid": {
@@ -207,7 +343,8 @@
             "price_grid_to_home": "Price – Grid to home",
             "price_template_grid_to_home": "via template (optional)",
             "price_grid_to_battery": "Price – Grid to battery",
-            "price_template_grid_to_battery": "via template (optional)"
+            "price_template_grid_to_battery": "via template (optional)",
+            "energy_sensors": "kWh sensors per day and month"
           },
           "data_description": {
             "grid_import_sensor": "Increasing energy sensor of the energy you take from the grid.",
@@ -215,7 +352,8 @@
             "price_grid_to_home": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
             "price_template_grid_to_home": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
             "price_grid_to_battery": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
-            "price_template_grid_to_battery": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh."
+            "price_template_grid_to_battery": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
+            "energy_sensors": "Also make sensors with the kWh of today and this month of every flow of this device."
           }
         },
         "solar": {
@@ -227,7 +365,8 @@
             "price_solar_to_grid": "Price – Solar to grid",
             "price_template_solar_to_grid": "via template (optional)",
             "price_solar_to_battery": "Price – Solar to battery",
-            "price_template_solar_to_battery": "via template (optional)"
+            "price_template_solar_to_battery": "via template (optional)",
+            "energy_sensors": "kWh sensors per day and month"
           },
           "data_description": {
             "name": "For example \"Roof east\". Used in the device and sensor names.",
@@ -237,7 +376,8 @@
             "price_solar_to_grid": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
             "price_template_solar_to_grid": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
             "price_solar_to_battery": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
-            "price_template_solar_to_battery": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh."
+            "price_template_solar_to_battery": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
+            "energy_sensors": "Also make sensors with the kWh of today and this month of every flow of this device."
           },
           "description": "Select the energy meter of the inverter of this solar set and optionally a price per flow from it. The set gets its own device; per quarter it gets its share of the solar flows, based on its share of the production.",
           "title": "Add solar set"
@@ -252,7 +392,8 @@
             "price_battery_to_home": "Price – Battery to home",
             "price_template_battery_to_home": "via template (optional)",
             "price_battery_to_grid": "Price – Battery to grid",
-            "price_template_battery_to_grid": "via template (optional)"
+            "price_template_battery_to_grid": "via template (optional)",
+            "energy_sensors": "kWh sensors per day and month"
           },
           "data_description": {
             "name": "For example \"Home battery\". Used in the device and sensor names.",
@@ -261,7 +402,8 @@
             "price_battery_to_home": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
             "price_template_battery_to_home": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
             "price_battery_to_grid": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
-            "price_template_battery_to_grid": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh."
+            "price_template_battery_to_grid": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
+            "energy_sensors": "Also make sensors with the kWh of today and this month of every flow of this device."
           }
         },
         "reconfigure_grid": {
@@ -273,7 +415,8 @@
             "price_grid_to_home": "Price – Grid to home",
             "price_template_grid_to_home": "via template (optional)",
             "price_grid_to_battery": "Price – Grid to battery",
-            "price_template_grid_to_battery": "via template (optional)"
+            "price_template_grid_to_battery": "via template (optional)",
+            "energy_sensors": "kWh sensors per day and month"
           },
           "data_description": {
             "grid_import_sensor": "Increasing energy sensor of the energy you take from the grid.",
@@ -281,7 +424,8 @@
             "price_grid_to_home": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
             "price_template_grid_to_home": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
             "price_grid_to_battery": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
-            "price_template_grid_to_battery": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh."
+            "price_template_grid_to_battery": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
+            "energy_sensors": "Also make sensors with the kWh of today and this month of every flow of this device."
           }
         },
         "reconfigure_solar": {
@@ -293,7 +437,8 @@
             "price_solar_to_grid": "Price – Solar to grid",
             "price_template_solar_to_grid": "via template (optional)",
             "price_solar_to_battery": "Price – Solar to battery",
-            "price_template_solar_to_battery": "via template (optional)"
+            "price_template_solar_to_battery": "via template (optional)",
+            "energy_sensors": "kWh sensors per day and month"
           },
           "data_description": {
             "name": "For example \"Roof east\". Used in the device and sensor names.",
@@ -303,7 +448,8 @@
             "price_solar_to_grid": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
             "price_template_solar_to_grid": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
             "price_solar_to_battery": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
-            "price_template_solar_to_battery": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh."
+            "price_template_solar_to_battery": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
+            "energy_sensors": "Also make sensors with the kWh of today and this month of every flow of this device."
           },
           "description": "Select the energy meter of the inverter of this solar set and optionally a price per flow from it. The set gets its own device; per quarter it gets its share of the solar flows, based on its share of the production.",
           "title": "Change solar set"
@@ -318,7 +464,8 @@
             "price_battery_to_home": "Price – Battery to home",
             "price_template_battery_to_home": "via template (optional)",
             "price_battery_to_grid": "Price – Battery to grid",
-            "price_template_battery_to_grid": "via template (optional)"
+            "price_template_battery_to_grid": "via template (optional)",
+            "energy_sensors": "kWh sensors per day and month"
           },
           "data_description": {
             "name": "For example \"Home battery\". Used in the device and sensor names.",
@@ -327,7 +474,8 @@
             "price_battery_to_home": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
             "price_template_battery_to_home": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
             "price_battery_to_grid": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
-            "price_template_battery_to_grid": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh."
+            "price_template_battery_to_grid": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
+            "energy_sensors": "Also make sensors with the kWh of today and this month of every flow of this device."
           }
         },
         "consumer": {
@@ -336,12 +484,14 @@
           "data": {
             "name": "Name",
             "consumer_sensors": "Energy meter",
-            "max_spread_minutes": "Maximum spread"
+            "max_spread_minutes": "Maximum spread",
+            "energy_sensors": "kWh sensors per day and month"
           },
           "data_description": {
             "name": "For example \"Car charger\". Used in the name of the device and the sensors.",
             "consumer_sensors": "Increasing energy sensor (Wh, kWh or MWh) of this device. A daily counter is fine too.",
-            "max_spread_minutes": "A reading is spread over the time since the previous one, but at most this many minutes. Default 5. For a meter that updates slowly, choose about the time between two updates (for example 10 for every 10 minutes). Too high spreads the use after a standstill over the standstill."
+            "max_spread_minutes": "A reading is spread over the time since the previous one, but at most this many minutes. Default 5. For a meter that updates slowly, choose about the time between two updates (for example 10 for every 10 minutes). Too high spreads the use after a standstill over the standstill.",
+            "energy_sensors": "Also make sensors with the kWh of today and this month: what it used, and from solar, battery and grid."
           }
         },
         "reconfigure_consumer": {
@@ -350,12 +500,74 @@
           "data": {
             "name": "Name",
             "consumer_sensors": "Energy meter",
-            "max_spread_minutes": "Maximum spread"
+            "max_spread_minutes": "Maximum spread",
+            "energy_sensors": "kWh sensors per day and month"
           },
           "data_description": {
             "name": "For example \"Car charger\". Used in the name of the device and the sensors.",
             "consumer_sensors": "Increasing energy sensor (Wh, kWh or MWh) of this device. A daily counter is fine too.",
+            "max_spread_minutes": "A reading is spread over the time since the previous one, but at most this many minutes. Default 5. For a meter that updates slowly, choose about the time between two updates (for example 10 for every 10 minutes). Too high spreads the use after a standstill over the standstill.",
+            "energy_sensors": "Also make sensors with the kWh of today and this month: what it used, and from solar, battery and grid."
+          }
+        },
+        "heat_pump": {
+          "title": "Add heat pump",
+          "description": "A heat pump or airco with its own energy meter. Like a consumer it gets its share of the house every minute, and its energy is also divided over the mode it runs in: cooling, heating, other or stand-by. The mode comes from its climate entities or a mode sensor.",
+          "data": {
+            "name": "Name",
+            "consumer_sensors": "Energy meter",
+            "max_spread_minutes": "Maximum spread",
+            "energy_sensors": "kWh sensors per day and month"
+          },
+          "data_description": {
+            "name": "For example \"Airco\". Used in the name of the device and the sensors.",
+            "consumer_sensors": "Increasing energy sensor (Wh, kWh or MWh) of the whole heat pump. A daily counter is fine too.",
+            "energy_sensors": "Also make sensors with the kWh of today and this month: what it used, per mode, and from solar, battery and grid.",
             "max_spread_minutes": "A reading is spread over the time since the previous one, but at most this many minutes. Default 5. For a meter that updates slowly, choose about the time between two updates (for example 10 for every 10 minutes). Too high spreads the use after a standstill over the standstill."
+          }
+        },
+        "reconfigure_heat_pump": {
+          "title": "Change heat pump",
+          "description": "A heat pump or airco with its own energy meter. Like a consumer it gets its share of the house every minute, and its energy is also divided over the mode it runs in: cooling, heating, other or stand-by. The mode comes from its climate entities or a mode sensor.",
+          "data": {
+            "name": "Name",
+            "consumer_sensors": "Energy meter",
+            "max_spread_minutes": "Maximum spread",
+            "energy_sensors": "kWh sensors per day and month"
+          },
+          "data_description": {
+            "name": "For example \"Airco\". Used in the name of the device and the sensors.",
+            "consumer_sensors": "Increasing energy sensor (Wh, kWh or MWh) of the whole heat pump. A daily counter is fine too.",
+            "energy_sensors": "Also make sensors with the kWh of today and this month: what it used, per mode, and from solar, battery and grid.",
+            "max_spread_minutes": "A reading is spread over the time since the previous one, but at most this many minutes. Default 5. For a meter that updates slowly, choose about the time between two updates (for example 10 for every 10 minutes). Too high spreads the use after a standstill over the standstill."
+          }
+        },
+        "heat_pump_modes": {
+          "title": "Mode of the heat pump",
+          "description": "How the integration finds the mode of {name}: cooling, heating, other or stand-by.",
+          "data": {
+            "climate_entities": "Climate devices",
+            "mode_sensor": "Mode sensor",
+            "standby_power": "Stand-by power"
+          },
+          "data_description": {
+            "climate_entities": "Optional. The climate entities of this heat pump (for example every indoor unit). The integration finds the active mode: cooling wins over heating, heating over other; stand-by only when all are off. Fan, dry and auto count as other.",
+            "mode_sensor": "Optional. A sensor or select whose state is the mode (cool, heat, off, Koelen, Verwarmen, Standby). When set it wins over the climate devices (they count while it is unavailable). Without climate devices and mode sensor everything is other, except the minutes below the stand-by power.",
+            "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. 0: stand-by only when the heat pump is off."
+          }
+        },
+        "reconfigure_heat_pump_modes": {
+          "title": "Mode of the heat pump",
+          "description": "How the integration finds the mode of {name}: cooling, heating, other or stand-by.",
+          "data": {
+            "climate_entities": "Climate devices",
+            "mode_sensor": "Mode sensor",
+            "standby_power": "Stand-by power"
+          },
+          "data_description": {
+            "climate_entities": "Optional. The climate entities of this heat pump (for example every indoor unit). The integration finds the active mode: cooling wins over heating, heating over other; stand-by only when all are off. Fan, dry and auto count as other.",
+            "mode_sensor": "Optional. A sensor or select whose state is the mode (cool, heat, off, Koelen, Verwarmen, Standby). When set it wins over the climate devices (they count while it is unavailable). Without climate devices and mode sensor everything is other, except the minutes below the stand-by power.",
+            "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. 0: stand-by only when the heat pump is off."
           }
         }
       }

@@ -59,7 +59,7 @@ async def test_config_flow(hass: HomeAssistant) -> None:
     result = await hass.config_entries.subentries.async_init(
         (entry.entry_id, "device"), context={"source": config_entries.SOURCE_USER}
     )
-    assert result["menu_options"] == ["grid", "solar", "battery", "consumer"]
+    assert result["menu_options"] == ["grid", "solar", "battery", "consumer", "heat_pump"]
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"next_step_id": "grid"}
     )
@@ -78,7 +78,7 @@ async def test_config_flow(hass: HomeAssistant) -> None:
     result = await hass.config_entries.subentries.async_init(
         (entry.entry_id, "device"), context={"source": config_entries.SOURCE_USER}
     )
-    assert result["menu_options"] == ["solar", "battery", "consumer"]
+    assert result["menu_options"] == ["solar", "battery", "consumer", "heat_pump"]
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"next_step_id": "solar"}
     )
