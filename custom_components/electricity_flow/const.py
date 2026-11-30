@@ -110,3 +110,5 @@ MODE_UNAVAILABLE_SECONDS: Final = 5 * 60
 CONF_CLIMATE_ENTITIES: Final = "climate_entities"
 # Optional: a sensor or select whose state is the mode (wins over the climates)
 CONF_MODE_SENSOR: Final = "mode_sensor"
+# Form field of a device: modes that are removed when it is saved
+CONF_FORGET_MODES: Final = "forget_modes"

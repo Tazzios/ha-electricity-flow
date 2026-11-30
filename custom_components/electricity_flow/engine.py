@@ -45,6 +45,7 @@ from .calculation import (
     FlowResult,
     add_results,
     calculate_flow,
+    fit_to_house,
     split_battery,
     split_consumers,
     split_solar,
@@ -61,6 +62,7 @@ from .const import (
     DOMAIN,
     HOME_FLOWS,
     MAX_SPREAD_SECONDS,
+    MODE_OTHER,
     MODE_STANDBY,
     MODE_UNAVAILABLE_SECONDS,
     MODES,
@@ -88,7 +90,7 @@ from .cost import (
     signed_total,
 )
 from .issues import TEMPLATE_PREFIX, IssueTracker, price_key
-from .modes import ModeTimeline, combined_mode, entity_mode
+from .modes import ModeTimeline, combined_mode, device_mode, entity_mode
 from .units import (
     FLOW_SOURCE,
     KIND_BATTERY,
@@ -235,14 +237,22 @@ class ElectricityFlowEngine:
         self.consumers: list[Unit] = [unit for unit in self.units if unit.is_consumer]
         self.rest_result: dict[str, float] = {}
         self.consumer_split = ConsumerSplit()
-        # The heat pumps: their mode over time and their share per mode
+        # The devices with modes (heat pumps, devices with a mode sensor or
+        # stand-by power): their mode over time and their share per mode
         # (a ConsumerSplit with the modes as consumers)
-        self.heat_pumps: list[Unit] = self._units_of(KIND_HEAT_PUMP)
-        self._timelines: dict[str, ModeTimeline] = {u.id: ModeTimeline() for u in self.heat_pumps}
+        self.mode_units: list[Unit] = [unit for unit in self.units if unit.has_modes]
+        self._timelines: dict[str, ModeTimeline] = {u.id: ModeTimeline() for u in self.mode_units}
+        # Not for heat pumps: unit id -> key -> name of the modes seen so far
+        self.known_modes: dict[str, dict[str, str]] = {
+            u.id: {} for u in self.mode_units if u.kind != KIND_HEAT_PUMP
+        }
+        # unit id -> (last known mode, moment its mode sensor became unavailable)
+        self._device_values: dict[str, tuple[str | None, datetime | None]] = {}
+        self._mode_listeners: list[Callable[[Unit, str], None]] = []
         # mode entity -> (last known mode, moment it became unavailable)
         self._entity_modes: dict[str, tuple[str | None, datetime | None]] = {}
         self.mode_split: dict[str, ConsumerSplit] = {}
-        # heat pump id -> mode -> kWh in the current period
+        # unit id -> mode -> kWh in the current period
         self.mode_results: dict[str, dict[str, float]] = {}
         self._mode_timer: Callable[[], None] | None = None
         # Maximum spread (seconds) of the meters of consumers that set their own
@@ -388,6 +398,7 @@ class ElectricityFlowEngine:
             return
         same_period = stored_start is not None and stored_start == self.period_start
         self._restore_consumer_day(data)
+        self._restore_modes(data)
         prices = data.get("prices", {})
         for entity_id, averager in self._price_avg.items():
             if isinstance(prices.get(entity_id), dict):
@@ -425,6 +436,16 @@ class ElectricityFlowEngine:
             k: str(v) for k, v in data.get("source_reset", {}).items() if k in configured
         }
 
+    def _restore_modes(self, data: dict[str, Any]) -> None:
+        """Take the modes seen before (only those of the same mode sensor)."""
+        stored = data.get("device_modes", {})
+        for unit in self.mode_units:
+            if unit.id not in self.known_modes:
+                continue
+            found = stored.get(unit.id)
+            if isinstance(found, dict) and found.get("sensor") == unit.mode_sensor:
+                self.known_modes[unit.id].update(found.get("modes", {}))
+
     def _restore_consumer_day(self, data: dict[str, Any]) -> None:
         """Continue the daily check of the consumer meters (same day only)."""
         consumers = {unit.id for unit in self.consumers}
@@ -458,6 +479,11 @@ class ElectricityFlowEngine:
                 "counted": self._day_counted,
             },
             "consumer_too_high": self._too_high,
+            "device_modes": {
+                unit.id: {"sensor": unit.mode_sensor, "modes": self.known_modes[unit.id]}
+                for unit in self.mode_units
+                if unit.id in self.known_modes
+            },
             "prices": {
                 entity_id: averager.as_dict(now) for entity_id, averager in self._price_avg.items()
             },
@@ -583,15 +609,52 @@ class ElectricityFlowEngine:
         for timeline in self._timelines.values():
             timeline.prune(self.period_start)
 
-    # ------------------------------------------------------------- heat pumps
+    # ------------------------------------------------------------------ modes
 
     @property
     def mode_entity_ids(self) -> list[str]:
-        """Return the entities that tell the mode of the heat pumps (no duplicates)."""
-        return list(dict.fromkeys(e for unit in self.heat_pumps for e in unit.mode_entities))
+        """Return the entities that tell the modes (no duplicates)."""
+        return list(dict.fromkeys(e for unit in self.mode_units for e in unit.mode_entities))
+
+    def unit_modes(self, unit: Unit) -> list[str]:
+        """Return the modes of a device with modes (the built-in ones last)."""
+        if unit.kind == KIND_HEAT_PUMP:
+            return list(MODES)
+        known = self.known_modes.get(unit.id, {})
+        modes = [key for key in known if key != MODE_STANDBY]
+        modes.append(MODE_OTHER)
+        if unit.standby_power is not None or MODE_STANDBY in known:
+            modes.append(MODE_STANDBY)
+        return modes
+
+    def mode_name(self, unit_id: str, mode: str) -> str:
+        """Return the name of a mode: the state it came from, or the built-in key."""
+        if mode in (MODE_OTHER, MODE_STANDBY):
+            return mode
+        return self.known_modes.get(unit_id, {}).get(mode, mode)
+
+    @callback
+    def forget_modes(self, unit_id: str, modes: list[str]) -> None:
+        """Remove modes of a device; one that comes back is made again."""
+        for mode in modes:
+            self.known_modes.get(unit_id, {}).pop(mode, None)
+        self._store.async_delay_save(self._data_to_save, 10)
+
+    @callback
+    def async_add_mode_listener(
+        self, mode_callback: Callable[[Unit, str], None]
+    ) -> Callable[[], None]:
+        """Register a callback that is called when a device gets a new mode."""
+        self._mode_listeners.append(mode_callback)
+
+        @callback
+        def remove() -> None:
+            self._mode_listeners.remove(mode_callback)
+
+        return remove
 
     def current_mode(self, unit_id: str) -> str | None:
-        """Return the mode of a heat pump now (None for another device)."""
+        """Return the mode of a device now (None for a device without modes)."""
         timeline = self._timelines.get(unit_id)
         return None if timeline is None else timeline.current
 
@@ -600,8 +663,8 @@ class ElectricityFlowEngine:
         """Take the modes at start: they count from the start of the period."""
         now = dt_util.now()
         for entity_id in self.mode_entity_ids:
-            self._set_entity_mode(entity_id, self.hass.states.get(entity_id), now)
-        for unit in self.heat_pumps:
+            self._set_mode_state(entity_id, self.hass.states.get(entity_id), now)
+        for unit in self.mode_units:
             self._timelines[unit.id].set(self.period_start, self._unit_mode(unit, now))
 
     @callback
@@ -618,12 +681,55 @@ class ElectricityFlowEngine:
         else:
             self._entity_modes[entity_id] = (last, since or now)
 
-    def _unit_mode(self, unit: Unit, now: datetime) -> str:
-        """Return the mode of a heat pump.
+    def _set_mode_state(self, entity_id: str, state: State | None, now: datetime) -> bool:
+        """Take a new state of a mode entity; return whether it is unavailable."""
+        unavailable = False
+        for unit in self.mode_units:
+            if entity_id not in unit.mode_entities:
+                continue
+            if unit.kind == KIND_HEAT_PUMP:
+                self._set_entity_mode(entity_id, state, now)
+                unavailable |= self._entity_modes[entity_id][1] is not None
+            else:
+                self._set_device_mode(unit, state, now)
+                unavailable |= self._device_values[unit.id][1] is not None
+        return unavailable
 
-        The mode sensor when it has one and it tells a mode, otherwise the
+    @callback
+    def _set_device_mode(self, unit: Unit, state: State | None, now: datetime) -> None:
+        """Remember the mode of a device, and learn it when it is new."""
+        value = None if state is None else state.state
+        if state is not None and state.entity_id.startswith("climate."):
+            action = state.attributes.get("hvac_action")
+            if isinstance(action, str) and action != "idle" and device_mode(value):
+                value = action
+        if (found := device_mode(value)) is None:
+            last, since = self._device_values.get(unit.id, (None, None))
+            self._device_values[unit.id] = (last, since or now)
+            return
+        mode, name = found
+        self._device_values[unit.id] = (mode, None)
+        known = self.known_modes[unit.id]
+        if mode == MODE_OTHER or mode in known:
+            return
+        new = mode not in self.unit_modes(unit)
+        known[mode] = name
+        self._store.async_delay_save(self._data_to_save, 10)
+        if new:
+            for mode_callback in list(self._mode_listeners):
+                mode_callback(unit, mode)
+
+    def _unit_mode(self, unit: Unit, now: datetime) -> str:
+        """Return the mode of a device.
+
+        A device: what its mode sensor tells. A heat pump: the mode sensor when it has one and it tells a mode, otherwise the
         mode the integration finds from its climate entities.
         """
+        if unit.kind != KIND_HEAT_PUMP:
+            mode, since = self._device_values.get(unit.id, (None, None))
+            if since is not None and (now - since).total_seconds() >= MODE_UNAVAILABLE_SECONDS:
+                return MODE_OTHER
+            return mode or MODE_OTHER
         if unit.mode_sensor and (mode := self._known_mode(unit.mode_sensor, now)) is not None:
             return mode
         return combined_mode(self._known_mode(e, now) for e in unit.climate_entities)
@@ -642,8 +748,7 @@ class ElectricityFlowEngine:
         if period_start(now) != self.period_start:
             self._start_new_period(now)
         entity_id = event.data["entity_id"]
-        self._set_entity_mode(entity_id, event.data["new_state"], now)
-        if self._entity_modes[entity_id][1] is not None:
+        if self._set_mode_state(entity_id, event.data["new_state"], now):
             # Look again when it stays unavailable
             if self._mode_timer is not None:
                 self._mode_timer()
@@ -667,14 +772,14 @@ class ElectricityFlowEngine:
     @callback
     def _update_modes(self, now: datetime) -> None:
         changed = False
-        for unit in self.heat_pumps:
+        for unit in self.mode_units:
             changed |= self._timelines[unit.id].set(now, self._unit_mode(unit, now))
         if changed:
             self._recalculate()
             self._notify()
 
     def _slot_modes(self, unit: Unit, slot: int, energy: float) -> dict[str, float]:
-        """Return the part of the energy of one minute in every mode of a heat pump.
+        """Return the part of the energy of one minute in every mode of a device.
 
         By the seconds in every mode. A minute with an average power below the
         stand-by power is stand-by completely.
@@ -773,10 +878,10 @@ class ElectricityFlowEngine:
                 shares[consumer_id] = {key: combine_costs(p) for key, p in flow_parts.items()}
             for consumer in self.consumers:
                 unit_costs[consumer.id] = shares.get(consumer.id, {})
-            # A heat pump: also the cost of every mode (all its sources together)
-            for unit in self.heat_pumps:
+            # With modes: also the cost of every mode (all its sources together)
+            for unit in self.mode_units:
                 split = self.mode_split.get(unit.id, ConsumerSplit())
-                for mode in MODES:
+                for mode in self.unit_modes(unit):
                     parts = [
                         QuarterCost(kwh=kwh, price=averages[price_source])
                         for (unit_id, key), kwh in split.sources.get(mode, {}).items()
@@ -814,7 +919,7 @@ class ElectricityFlowEngine:
         """Return the kWh of a device in the period that ends, for its kWh sensors.
 
         Every flow of the device; a consumer its share of every flow to home and
-        as total what it used, a heat pump also every mode.
+        as total what it used, one with modes also every mode.
         """
         if not unit.is_consumer:
             return dict(self.unit_results.get(unit.id, {}))
@@ -969,6 +1074,8 @@ class ElectricityFlowEngine:
         unit_slots: dict[str, list[dict[str, float]]] = {}
         consumer_split = ConsumerSplit()
         mode_split: dict[str, ConsumerSplit] = {}
+        # The minutes with data: slot, flows of the devices, flows, consumers
+        minutes: list[tuple[int, dict[str, dict[str, float]], FlowResult, dict[str, float]]] = []
         for slot in range(SLOTS_PER_PERIOD):
             slot_input = self._input(slot)
             consumption = {u.id: self._energy(u.consumption, slot) for u in self.consumers}
@@ -980,14 +1087,34 @@ class ElectricityFlowEngine:
             for unit_id, flows in split.items():
                 unit_slots.setdefault(unit_id, []).append(flows)
             if self.consumers:
-                slot_split = split_consumers(result, split, consumption, REST_KEY, CONSUMPTION_KEY)
-                consumer_split.add(slot_split)
-                for unit in self.heat_pumps:
-                    mode_split.setdefault(unit.id, ConsumerSplit()).add(
-                        _split_modes(
-                            slot_split, unit.id, self._slot_modes(unit, slot, consumption[unit.id])
-                        )
-                    )
+                minutes.append((slot, split, result, consumption))
+        # The consumers are fitted into the house over the whole quarter
+        fitted = fit_to_house([m[2].house for m in minutes], [m[3] for m in minutes])
+        modes = {
+            unit.id: [self._slot_modes(unit, m[0], m[3][unit.id]) for m in minutes]
+            for unit in self.mode_units
+        }
+        # Energy that is moved to another minute keeps its mode
+        moved_modes = {
+            uid: _weighted_modes([(f.excess[uid], m) for f, m in zip(fitted, parts, strict=True)])
+            for uid, parts in modes.items()
+        }
+        for index, ((_, split, result, consumption), fit) in enumerate(
+            zip(minutes, fitted, strict=True)
+        ):
+            slot_split = split_consumers(
+                result, split, fit.counted, REST_KEY, CONSUMPTION_KEY, consumption
+            )
+            consumer_split.add(slot_split)
+            for unit in self.mode_units:
+                own = modes[unit.id][index]
+                parts = [
+                    (fit.kept[unit.id], own),
+                    (fit.moved.get(unit.id, 0.0), moved_modes[unit.id]),
+                ]
+                mode_split.setdefault(unit.id, ConsumerSplit()).add(
+                    _split_modes(slot_split, unit.id, _weighted_modes(parts) or own)
+                )
         self.result = add_results(results, OUTPUT_PRECISION)
         self.consumer_split = consumer_split
         self.mode_split = mode_split
@@ -998,9 +1125,9 @@ class ElectricityFlowEngine:
                     OUTPUT_PRECISION,
                 )
                 + 0.0
-                for mode in MODES
+                for mode in self.unit_modes(unit)
             }
-            for unit in self.heat_pumps
+            for unit in self.mode_units
         }
         for consumer_id, flows in consumer_split.flows.items():
             unit_slots[consumer_id] = [flows]
@@ -1041,8 +1168,20 @@ class ElectricityFlowEngine:
         }
 
 
+def _weighted_modes(parts: list[tuple[float, dict[str, float]]]) -> dict[str, float]:
+    """Return the average of mode fractions, weighted by energy ({} without energy)."""
+    total = sum(energy for energy, _ in parts)
+    if total <= 0:
+        return {}
+    average: dict[str, float] = {}
+    for energy, fractions in parts:
+        for mode, part in fractions.items():
+            average[mode] = average.get(mode, 0.0) + part * energy / total
+    return average
+
+
 def _split_modes(split: ConsumerSplit, unit_id: str, fractions: dict[str, float]) -> ConsumerSplit:
-    """Return the share of a heat pump in one minute, divided over its modes."""
+    """Return the share of a device in one minute, divided over its modes."""
     flows = split.flows.get(unit_id, {})
     sources = split.sources.get(unit_id, {})
     measured = split.measured.get(unit_id, 0.0)

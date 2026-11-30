@@ -37,21 +37,24 @@ your installation one device at a time with **Add device** on the integration pa
   to home, solar to grid and solar to battery.
 - **Battery**: a name, its charge and discharge meter and optionally the prices of
   battery to home and battery to grid.
-- **Consumer**: a device in the house with its own energy meter (a car charger, a heat
-  pump), with a name and the maximum spread of its readings (for a slow meter). It has
-  no prices: it pays the prices of the sources of the house.
+- **Device**: a device in the house with its own energy meter (a car charger, a
+  dishwasher), with a name and the maximum spread of its readings (for a slow meter). It has
+  no prices: it pays the prices of the sources of the house. On a second, optional page: a
+  mode sensor (every state becomes a mode with its own sensors) and a stand-by power. A
+  third page when changing it removes old modes. Emptying the mode sensor removes the
+  sensors of its modes.
 - **Heat pump**: a consumer (a heat pump or airco) whose energy is also divided over the
   mode it runs in: cooling, heating, other or stand-by. On a second page: its climate
   devices (the integration finds the active mode from them), optionally a sensor or select
   with the mode as state, and a stand-by power (a minute below it counts as stand-by).
 
-Every device has the option **kWh sensors per day and month**.
+Every meter is required. Every device has the option **kWh sensors per day and month**.
 
 Every price is set at the source of the flow, as a price entity or as a template.
 Only energy sensors (Wh, kWh or MWh) can be selected as meter and only prices per energy
 (EUR/kWh, ct/kWh, ...) as price. Per quarter the flows are divided over the solar sets
 and batteries by each one's share of the production, charge or discharge, so the totals
-stay exactly the same. Every minute each consumer gets its share of the house, with the
+stay exactly the same. Every minute each device or heat pump (a consumer) gets its share of the house, with the
 same mix of solar, battery and grid as the house; what the consumers do not measure is
 the rest of the house. Change or remove a device with its menu on the integration page.
 
@@ -72,15 +75,17 @@ With prices set, the devices get cost sensors for today and for this month:
   go down.
 - **Grid**: per priced flow, and as total what it delivered (to home and battery) minus the
   energy fed back (solar and battery to grid, at their price). It can go down.
-- **Consumer**: as total what it used, at the prices of the sources. With consumers, the
-  House also gets the cost of the **rest of house** (`sensor.ef_price_rest_day`).
-- **Heat pump**: like a consumer, and per mode: `sensor.ef_price_<name>_cooling_day`
+- **Device**: as total what it used, at the prices of the sources. With consumers, the
+  House also gets the cost of the **rest of house** (`sensor.ef_price_rest_day`). With modes
+  also the cost per mode (`sensor.ef_price_<name>_<mode>_day`) and, with a mode sensor, its
+  mode now (`sensor.ef_<name>_mode`).
+- **Heat pump**: like a device, and per mode: `sensor.ef_price_<name>_cooling_day`
   (also `heating`, `other`, `standby` and `_month`) and its mode now
   (`sensor.ef_<name>_mode`).
 
 With the option **kWh sensors per day and month** a device also gets its kWh of today and
 this month per flow (`sensor.ef_kwh_<name>_<flow>_day`), a consumer what it used
-(`sensor.ef_kwh_<name>_day`) and a heat pump also per mode (`sensor.ef_kwh_<name>_heating_day`).
+(`sensor.ef_kwh_<name>_day`) and one with modes also per mode (`sensor.ef_kwh_<name>_heating_day`).
 
 The entity ids start with `sensor.ef_` and the name of the device, for example
 `sensor.ef_marstek_price_battery_home_day`; the total of a device is named after it, for
@@ -96,7 +101,8 @@ price in another currency, one sensor selected twice, a consumer meter that meas
 more than the house) show up under
 **Settings → System → Repairs** and clear by themselves once fixed.
 See the wiki for
-[all sensors](https://github.com/Tazzios/ha-electricity-flow/wiki/Sensors) and
+[all sensors](https://github.com/Tazzios/ha-electricity-flow/wiki/Sensors),
+[devices and modes](https://github.com/Tazzios/ha-electricity-flow/wiki/Devices-and-modes) and
 [how costs are calculated](https://github.com/Tazzios/ha-electricity-flow/wiki/Cost-calculation).
 
 ## Development

@@ -224,27 +224,88 @@ class ConsumerSplit:
             self.counted[consumer] = self.counted.get(consumer, 0.0) + value
 
 
+@dataclass(slots=True)
+class FittedSlot:
+    """The consumption of the consumers in one minute, fitted into the house.
+
+    kept: what fitted in this minute itself; excess: what did not; moved:
+    the excess of other minutes that is counted in this minute.
+    """
+
+    kept: dict[str, float]
+    excess: dict[str, float]
+    moved: dict[str, float]
+
+    @property
+    def counted(self) -> dict[str, float]:
+        """Return what is counted for every consumer in this minute."""
+        return {
+            consumer: energy + self.moved.get(consumer, 0.0)
+            for consumer, energy in self.kept.items()
+        }
+
+
+def fit_to_house(house: list[float], consumption: list[dict[str, float]]) -> list[FittedSlot]:
+    """Fit the consumers into the house consumption of a period of minutes.
+
+    Meters do not report at the same moment, so in one minute the consumers
+    can measure more than the house used and less in the next. What does not
+    fit in its own minute is moved to the minutes of the period with room
+    left, in proportion to that room. Only what the consumers measured more
+    than the house over the whole period is left out.
+    house and consumption (consumer id -> kWh) have one item per minute.
+    """
+    slots: list[FittedSlot] = []
+    rooms: list[float] = []
+    excess_total: dict[str, float] = {}
+    for used, minute in zip(house, consumption, strict=True):
+        measured = {consumer: max(energy, 0.0) for consumer, energy in minute.items()}
+        total = sum(measured.values())
+        scale = 1.0 if total <= used else used / total
+        kept = {consumer: energy * scale for consumer, energy in measured.items()}
+        excess = {consumer: energy - kept[consumer] for consumer, energy in measured.items()}
+        for consumer, energy in excess.items():
+            excess_total[consumer] = excess_total.get(consumer, 0.0) + energy
+        slots.append(FittedSlot(kept, excess, {}))
+        rooms.append(max(used - total, 0.0))
+
+    room_total = sum(rooms)
+    too_much = sum(excess_total.values())
+    if room_total > 0 and too_much > 0:
+        fraction = min(room_total / too_much, 1.0)
+        for slot, room in zip(slots, rooms, strict=True):
+            slot.moved = {
+                consumer: energy * fraction * room / room_total
+                for consumer, energy in excess_total.items()
+            }
+    return slots
+
+
 def split_consumers(
     result: FlowResult,
     unit_flows: dict[str, dict[str, float]],
     consumption: dict[str, float],
     rest_key: str,
     consumption_key: str,
+    measured: dict[str, float] | None = None,
 ) -> ConsumerSplit:
     """Divide the flows to the house over the consumers and the rest of the house.
 
     Every consumer gets the same mix of sources as the house: its share of
     the house consumption of every flow to home. When the consumers together
-    measured more than the house used (timing, meter errors), they are scaled
-    down to the house consumption and the rest is 0, never negative.
+    have more than the house used, they are scaled down to the house
+    consumption and the rest is 0, never negative.
     unit_flows: unit id -> flow -> kWh of the solar sets, batteries and grid
-    in this period; consumption: consumer id -> kWh of its meter.
+    in this period; consumption: consumer id -> kWh to count; measured: what
+    the meters measured, when that differs (see fit_to_house).
     """
     house = result.house
-    measured = {consumer: max(energy, 0.0) for consumer, energy in consumption.items()}
-    total = sum(measured.values())
+    wanted = {consumer: max(energy, 0.0) for consumer, energy in consumption.items()}
+    total = sum(wanted.values())
     scale = 1.0 if total <= house else (house / total if total > 0 else 0.0)
-    counted = {consumer: energy * scale for consumer, energy in measured.items()}
+    counted = {consumer: energy * scale for consumer, energy in wanted.items()}
+    meters = wanted if measured is None else measured
+    measured = {consumer: max(energy, 0.0) for consumer, energy in meters.items()}
     rest = max(house - sum(counted.values()), 0.0)
     split = ConsumerSplit(measured=measured, counted=counted)
     for consumer, energy in {**counted, rest_key: rest}.items():

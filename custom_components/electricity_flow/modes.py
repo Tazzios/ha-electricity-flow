@@ -1,4 +1,4 @@
-"""The mode of a heat pump (cooling, heating, other, stand-by).
+"""The modes of a heat pump (cooling, heating, other, stand-by) and of a device.
 
 The mode comes from one or more entities: climate entities (their hvac_action
 when they have one, otherwise their hvac mode) or a sensor/select whose state
@@ -16,7 +16,18 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from .const import MODE_COOLING, MODE_HEATING, MODE_OTHER, MODE_STANDBY
+from homeassistant.util import slugify
+
+from .const import (
+    CONSUMPTION_KEY,
+    MODE_COOLING,
+    MODE_HEATING,
+    MODE_OTHER,
+    MODE_STANDBY,
+    OUTPUT_KEYS,
+    REST_KEY,
+    TOTAL_KEY,
+)
 
 # States of a mode sensor (compared case-insensitive, without spaces)
 _STATE_MODES: dict[str, str] = {
@@ -45,6 +56,47 @@ UNUSABLE_STATES = ("unavailable", "unknown")
 
 # Order of the modes when several entities tell a different one
 _PRIORITY = (MODE_COOLING, MODE_HEATING, MODE_OTHER)
+
+# States of a device mode sensor that are the built-in modes
+_DEVICE_STATES = {
+    "other": MODE_OTHER,
+    "overig": MODE_OTHER,
+    "standby": MODE_STANDBY,
+    "stand-by": MODE_STANDBY,
+}
+# Keys a mode of a device can not have: they name other sensors of the device
+_RESERVED_KEYS = {
+    *OUTPUT_KEYS,
+    CONSUMPTION_KEY,
+    REST_KEY,
+    TOTAL_KEY,
+    MODE_OTHER,
+    MODE_STANDBY,
+    "mode",
+    "house",
+    "home",
+    "solar",
+    "battery",
+    "grid",
+    "solar_home",
+    "battery_home",
+    "grid_home",
+}
+
+
+def device_mode(state: str | None) -> tuple[str, str] | None:
+    """Return (key, name) of the mode a state of a device mode sensor tells.
+
+    Every state is its own mode, named after the state. Capitals and spaces
+    around it do not matter. None when the state tells nothing.
+    """
+    if state is None or state in UNUSABLE_STATES or not (name := state.strip()):
+        return None
+    folded = name.casefold()
+    if folded in _DEVICE_STATES:
+        return _DEVICE_STATES[folded], name
+    key = slugify(folded) or "mode"
+    return (f"{key}_2" if key in _RESERVED_KEYS else key), name
 
 
 def entity_mode(entity_id: str, state: str | None, hvac_action: object = None) -> str | None:

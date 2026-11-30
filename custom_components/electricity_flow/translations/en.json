@@ -251,6 +251,28 @@
       },
       "consumer_grid_to_home_energy_month": {
         "name": "Month kWh – Grid to {name}"
+      },
+      "device_current_mode": {
+        "name": "Mode",
+        "state": {
+          "other": "Other",
+          "standby": "Stand-by"
+        }
+      },
+      "device_mode": {
+        "name": "kWh quarter – {name} {mode}"
+      },
+      "device_mode_cost_day": {
+        "name": "Day {currency} – {name} {mode}"
+      },
+      "device_mode_energy_day": {
+        "name": "Day kWh – {name} {mode}"
+      },
+      "device_mode_cost_month": {
+        "name": "Month {currency} – {name} {mode}"
+      },
+      "device_mode_energy_month": {
+        "name": "Month kWh – {name} {mode}"
       }
     }
   },
@@ -294,7 +316,7 @@
     },
     "consumer_too_high": {
       "title": "Meter of {name} measures more than the house uses",
-      "description": "Yesterday the meter of the consumer {name} measured {percent}% more than fitted in the consumption of the house. That part is not counted for {name}, and the rest of the house is 0 in those minutes.\n\nCheck that the meter measures a device in the house (behind the grid meter), that it is not also used for the grid, a solar set or a battery, and that it updates often enough. For a meter that updates slowly, set **Maximum spread** to about the time between two updates, via the consumer in **Settings → Devices & services → Electricity Flow**. This issue disappears after a day without this problem."
+      "description": "Yesterday the meter of the device {name} measured {percent}% more than fitted in the consumption of the house. That part is not counted for {name}, and the rest of the house is 0 in those minutes.\n\nCheck that the meter measures a device in the house (behind the grid meter), that it is not also used for the grid, a solar set or a battery, and that it updates often enough. For a meter that updates slowly, set **Maximum spread** to about the time between two updates, via the consumer in **Settings → Devices & services → Electricity Flow**. This issue disappears after a day without this problem."
     }
   },
   "config_subentries": {
@@ -307,12 +329,12 @@
       "abort": {
         "reconfigure_successful": "The device has been changed.",
         "grid_already_added": "The grid has already been added. Change it with the menu of the grid device.",
-        "house_nothing_to_change": "The House has no settings. The costs of the House come from the prices on the Grid, your solar sets and batteries. Add a consumer or heat pump for a device in the house with its own meter."
+        "house_nothing_to_change": "The House has no settings. The costs of the House come from the prices on the Grid, your solar sets and batteries. Add a device or heat pump for something in the house with its own meter."
       },
       "error": {
         "name_required": "Enter a name.",
         "name_not_unique": "A device with this name already exists.",
-        "no_meters": "Select at least one meter.",
+        "no_meters": "Choose a meter, this field is required.",
         "meter_in_use": "This meter already belongs to another device.",
         "same_battery_meter": "Charge and discharge must be different meters.",
         "invalid_unit": "This sensor is not an energy sensor in Wh, kWh or MWh.",
@@ -330,7 +352,7 @@
             "grid": "Grid connection",
             "solar": "Solar set",
             "battery": "Battery",
-            "consumer": "Consumer (in the house)",
+            "consumer": "Device",
             "heat_pump": "Heat pump or airco (per mode)"
           }
         },
@@ -479,8 +501,8 @@
           }
         },
         "consumer": {
-          "title": "Add consumer",
-          "description": "A device in the house with its own energy meter, for example a car charger or a heat pump. Every minute it gets its share of the house consumption, with the same mix of solar, battery and grid as the house, and the costs at the prices of those sources. What the consumers do not measure is the rest of the house.",
+          "title": "Add device",
+          "description": "A device in the house with its own energy meter, for example a car charger or a dishwasher. Every minute it gets its share of the house consumption, with the same mix of solar, battery and grid as the house, and the costs at the prices of those sources. What the devices do not measure is the rest of the house.",
           "data": {
             "name": "Name",
             "consumer_sensors": "Energy meter",
@@ -495,8 +517,8 @@
           }
         },
         "reconfigure_consumer": {
-          "title": "Change consumer",
-          "description": "A device in the house with its own energy meter, for example a car charger or a heat pump. Every minute it gets its share of the house consumption, with the same mix of solar, battery and grid as the house, and the costs at the prices of those sources. What the consumers do not measure is the rest of the house.",
+          "title": "Change device",
+          "description": "A device in the house with its own energy meter, for example a car charger or a dishwasher. Every minute it gets its share of the house consumption, with the same mix of solar, battery and grid as the house, and the costs at the prices of those sources. What the devices do not measure is the rest of the house.",
           "data": {
             "name": "Name",
             "consumer_sensors": "Energy meter",
@@ -512,7 +534,7 @@
         },
         "heat_pump": {
           "title": "Add heat pump",
-          "description": "A heat pump or airco with its own energy meter. Like a consumer it gets its share of the house every minute, and its energy is also divided over the mode it runs in: cooling, heating, other or stand-by. The mode comes from its climate entities or a mode sensor.",
+          "description": "A heat pump or airco with its own energy meter. Like a device it gets its share of the house every minute, and its energy is also divided over the mode it runs in: cooling, heating, other or stand-by. The mode comes from its climate entities or a mode sensor.",
           "data": {
             "name": "Name",
             "consumer_sensors": "Energy meter",
@@ -528,7 +550,7 @@
         },
         "reconfigure_heat_pump": {
           "title": "Change heat pump",
-          "description": "A heat pump or airco with its own energy meter. Like a consumer it gets its share of the house every minute, and its energy is also divided over the mode it runs in: cooling, heating, other or stand-by. The mode comes from its climate entities or a mode sensor.",
+          "description": "A heat pump or airco with its own energy meter. Like a device it gets its share of the house every minute, and its energy is also divided over the mode it runs in: cooling, heating, other or stand-by. The mode comes from its climate entities or a mode sensor.",
           "data": {
             "name": "Name",
             "consumer_sensors": "Energy meter",
@@ -568,6 +590,40 @@
             "climate_entities": "Optional. The climate entities of this heat pump (for example every indoor unit). The integration finds the active mode: cooling wins over heating, heating over other; stand-by only when all are off. Fan, dry and auto count as other.",
             "mode_sensor": "Optional. A sensor or select whose state is the mode (cool, heat, off, Koelen, Verwarmen, Standby). When set it wins over the climate devices (they count while it is unavailable). Without climate devices and mode sensor everything is other, except the minutes below the stand-by power.",
             "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. 0: stand-by only when the heat pump is off."
+          }
+        },
+        "consumer_modes": {
+          "title": "Modes (optional)",
+          "description": "Divide the energy of {name} over modes. Leave everything empty to keep only the totals.",
+          "data": {
+            "mode_sensor": "Mode sensor",
+            "standby_power": "Stand-by power"
+          },
+          "data_description": {
+            "mode_sensor": "Optional. An entity whose state is the mode (for example a sensor or select). Every state becomes a mode with its own sensors, so do not choose an entity with numbers or free text. Without a mode sensor everything is other, except the minutes below the stand-by power.",
+            "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. 0: off."
+          }
+        },
+        "reconfigure_consumer_modes": {
+          "title": "Modes (optional)",
+          "description": "Divide the energy of {name} over modes. Leave everything empty to keep only the totals.",
+          "data": {
+            "mode_sensor": "Mode sensor",
+            "standby_power": "Stand-by power"
+          },
+          "data_description": {
+            "mode_sensor": "Optional. An entity whose state is the mode (for example a sensor or select). Every state becomes a mode with its own sensors, so do not choose an entity with numbers or free text. Without a mode sensor everything is other, except the minutes below the stand-by power.",
+            "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. 0: off."
+          }
+        },
+        "reconfigure_consumer_forget": {
+          "title": "Remove modes",
+          "description": "The modes seen so far for {name}.",
+          "data": {
+            "forget_modes": "Remove modes"
+          },
+          "data_description": {
+            "forget_modes": "Optional. The selected modes and their sensors are removed on save. A mode that comes back is made again. Nothing selected: everything stays."
           }
         }
       }
