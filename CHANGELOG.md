@@ -3,7 +3,7 @@
 All notable changes per version. Versions without a release were test versions on the
 way to the next release.
 
-## 0.13.1 - unreleased
+## 0.13.1 - 2026-11-30
 
 Includes the unreleased versions 0.11.0 to 0.13.0. Existing sensors get new entity ids
 by themselves (with their history); update dashboards and automations that use the old
