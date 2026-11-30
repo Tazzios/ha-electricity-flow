@@ -3,6 +3,7 @@
 from datetime import datetime
 
 from freezegun.api import FrozenDateTimeFactory
+import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -10,7 +11,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER, ConfigSubentryData
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -338,13 +339,27 @@ async def test_add_change_and_remove_device(hass: HomeAssistant) -> None:
         result["flow_id"], {"next_step_id": "battery"}
     )
     assert result["step_id"] == "battery"
-    result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"name": "zon oost"}
-    )
-    assert result["errors"] == {"name": "name_not_unique", "base": "no_meters"}
+    # Both meters of a battery are required
+    with pytest.raises(InvalidData):
+        await hass.config_entries.subentries.async_configure(
+            result["flow_id"], {"name": "Thuisaccu", "battery_charge_sensors": "sensor.a_charge"}
+        )
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"],
-        {"name": "Thuisaccu", "battery_charge_sensors": "sensor.pv_east"},
+        {
+            "name": "zon oost",
+            "battery_charge_sensors": "sensor.a_charge",
+            "battery_discharge_sensors": "sensor.a_discharge",
+        },
+    )
+    assert result["errors"] == {"name": "name_not_unique"}
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"],
+        {
+            "name": "Thuisaccu",
+            "battery_charge_sensors": "sensor.pv_east",
+            "battery_discharge_sensors": "sensor.a_discharge",
+        },
     )
     assert result["errors"] == {"battery_charge_sensors": "meter_in_use"}
     result = await hass.config_entries.subentries.async_configure(

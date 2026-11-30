@@ -27,6 +27,8 @@ from .const import (
     CONSUMPTION_KEY,
     DOMAIN,
     HOME_FLOWS,
+    MODE_OTHER,
+    MODE_STANDBY,
     MODES,
     OUTPUT_KEYS,
     OUTPUT_PRECISION,
@@ -207,12 +209,27 @@ async def async_setup_entry(
         if engine.unit_has_total(unit):
             keys.append(TOTAL_KEY)
         unit_sensors += _cost_sensors(engine, entry, unit.id, unit_dev, currency, keys, unit.name)
-        if unit.kind == KIND_HEAT_PUMP:
-            unit_sensors += _heat_pump_sensors(
-                engine, entry, unit, unit_dev, currency, diagnostic=diagnostic
+        if unit.has_modes:
+            # A device with only a stand-by power has no current mode to show
+            if unit.kind == KIND_HEAT_PUMP or unit.mode_sensor:
+                unit_sensors.append(
+                    _with_entity_id(
+                        ElectricityFlowModeSensor(engine, entry, unit, unit_dev),
+                        mode_entity_id(unit.name),
+                    )
+                )
+            unit_sensors += _mode_sensors(
+                engine,
+                entry,
+                unit,
+                unit_dev,
+                currency,
+                engine.unit_modes(unit),
+                diagnostic=diagnostic,
             )
         if unit.energy_sensors:
-            unit_sensors += _energy_sensors(engine, entry, unit, unit_dev)
+            keys = energy_keys(unit, engine.unit_modes(unit) if unit.has_modes else ())
+            unit_sensors += _energy_sensors(engine, entry, unit, unit_dev, keys)
         groups.append((unit_sensors, unit.id))
 
     # Remove the sensors that are not made any more
@@ -234,39 +251,59 @@ async def async_setup_entry(
         else:
             async_add_entities(group, config_subentry_id=subentry_id)
 
+    @callback
+    def add_mode(unit: Unit, mode: str) -> None:
+        """Make the sensors of a mode a device reports for the first time."""
+        unit_dev = unit_device(entry, unit)
+        new = _mode_sensors(engine, entry, unit, unit_dev, currency, [mode], diagnostic=diagnostic)
+        if unit.energy_sensors:
+            new += _energy_sensors(engine, entry, unit, unit_dev, [mode])
+        if new:
+            async_add_entities(new, config_subentry_id=unit.id)
 
-def _heat_pump_sensors(
+    entry.async_on_unload(engine.async_add_mode_listener(add_mode))
+
+
+def _mode_translation(unit: Unit, mode: str) -> str:
+    """Return the start of the translation key of a sensor of a mode."""
+    if unit.kind == KIND_HEAT_PUMP or mode in (MODE_OTHER, MODE_STANDBY):
+        return f"heat_pump_{mode}"
+    return "device_mode"
+
+
+def _mode_sensors(
     engine: ElectricityFlowEngine,
     entry: ElectricityFlowConfigEntry,
     unit: Unit,
     device: DeviceInfo,
     currency: str,
+    modes: list[str],
     *,
     diagnostic: bool,
 ) -> list[SensorEntity]:
-    """Return the extra sensors of a heat pump.
+    """Return the sensors of modes of a device.
 
-    Its mode, the costs per mode (when the house has costs) and, with the
-    diagnostic sensors, the kWh per mode in the current quarter.
+    The costs per mode (when the house has costs) and, with the diagnostic
+    sensors, the kWh per mode in the current quarter.
     """
-    sensors: list[SensorEntity] = [
-        _with_entity_id(
-            ElectricityFlowModeSensor(engine, entry, unit, device), mode_entity_id(unit.name)
-        )
-    ]
+    sensors: list[SensorEntity] = []
     if engine.unit_has_total(unit):
-        for mode in MODES:
+        for mode in modes:
             for period in (PERIOD_DAY, PERIOD_MONTH):
                 sensor = ElectricityFlowCostSensor(
                     engine, entry, mode, period, currency, device, unit.id
                 )
-                sensor._attr_translation_key = f"heat_pump_{mode}_cost_{period}"
-                sensor._attr_translation_placeholders = {"currency": currency, "name": unit.name}
+                sensor._attr_translation_key = f"{_mode_translation(unit, mode)}_cost_{period}"
+                sensor._attr_translation_placeholders = {
+                    "currency": currency,
+                    "name": unit.name,
+                    "mode": engine.mode_name(unit.id, mode),
+                }
                 sensors.append(
                     _with_entity_id(sensor, mode_cost_entity_id(mode, period, unit.name))
                 )
     if diagnostic:
-        for mode in MODES:
+        for mode in modes:
             description = _period_sensor(mode, _mode_value_fn(unit.id, mode))
             sensors.append(
                 _with_entity_id(
@@ -274,8 +311,8 @@ def _heat_pump_sensors(
                         engine,
                         f"{entry.entry_id}_{unit.id}_{mode}",
                         device,
-                        replace(description, translation_key=f"heat_pump_{mode}"),
-                        {"name": unit.name},
+                        replace(description, translation_key=_mode_translation(unit, mode)),
+                        {"name": unit.name, "mode": engine.mode_name(unit.id, mode)},
                     ),
                     mode_quarter_entity_id(mode, unit.name),
                 )
@@ -283,15 +320,14 @@ def _heat_pump_sensors(
     return sensors
 
 
-def energy_keys(unit: Unit) -> list[str]:
+def energy_keys(unit: Unit, modes: Iterable[str] = ()) -> list[str]:
     """Return the keys of the kWh sensors of a device for the day and month.
 
-    A consumer: what it used ("total") and its share of every flow to home, a
-    heat pump also every mode. Another device: its flows.
+    A consumer: what it used ("total") and its share of every flow to home, one
+    with modes also every mode. Another device: its flows.
     """
     if not unit.is_consumer:
         return list(KIND_FLOWS[unit.kind])
-    modes = MODES if unit.kind == KIND_HEAT_PUMP else ()
     return [TOTAL_KEY, *modes, *HOME_FLOWS]
 
 
@@ -300,22 +336,26 @@ def _energy_sensors(
     entry: ElectricityFlowConfigEntry,
     unit: Unit,
     device: DeviceInfo,
+    keys: list[str],
 ) -> list[SensorEntity]:
-    """Return the kWh sensors of a device for today and this month."""
+    """Return the kWh sensors of keys of a device for today and this month."""
     sensors: list[SensorEntity] = []
-    for key in energy_keys(unit):
+    for key in keys:
         if key == TOTAL_KEY:
             translation_key = "total_energy"
-        elif key in MODES:
-            translation_key = f"heat_pump_{key}_energy"
-        elif unit.is_consumer:
+        elif not unit.is_consumer:
+            translation_key = f"{key}_energy"
+        elif key in HOME_FLOWS:
             translation_key = f"consumer_{key}_energy"
         else:
-            translation_key = f"{key}_energy"
+            translation_key = f"{_mode_translation(unit, key)}_energy"
         for period in (PERIOD_DAY, PERIOD_MONTH):
             energy = ElectricityFlowEnergySensor(engine, entry, key, period, device, unit.id)
             energy._attr_translation_key = f"{translation_key}_{period}"
-            energy._attr_translation_placeholders = {"name": unit.name}
+            energy._attr_translation_placeholders = {
+                "name": unit.name,
+                "mode": engine.mode_name(unit.id, key),
+            }
             sensors.append(
                 _with_entity_id(
                     energy,
@@ -326,7 +366,7 @@ def _energy_sensors(
 
 
 def _mode_value_fn(unit_id: str, mode: str) -> Callable[[ElectricityFlowEngine], float]:
-    """Return a value function that reads the kWh of a mode of a heat pump."""
+    """Return a value function that reads the kWh of a mode of a device."""
 
     def value_fn(engine: ElectricityFlowEngine) -> float:
         return engine.mode_results.get(unit_id, {}).get(mode, 0.0)
@@ -639,12 +679,15 @@ class ElectricityFlowEnergySensor(ElectricityFlowCostSensor):
 
 
 class ElectricityFlowModeSensor(SensorEntity):
-    """The mode of a heat pump now: cooling, heating, other or stand-by."""
+    """The mode of a device now.
+
+    A heat pump: cooling, heating, other or stand-by. Another device: the
+    state of its mode sensor.
+    """
 
     _attr_has_entity_name = True
     _attr_should_poll = False
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_translation_key = "heat_pump_mode"
 
     def __init__(
         self,
@@ -657,7 +700,10 @@ class ElectricityFlowModeSensor(SensorEntity):
         self._engine = engine
         self._unit_id = unit.id
         self._attr_unique_id = f"{entry.entry_id}_{unit.id}_mode"
-        self._attr_options = list(MODES)
+        self._unit = unit
+        self._attr_translation_key = (
+            "heat_pump_mode" if unit.kind == KIND_HEAT_PUMP else "device_current_mode"
+        )
         self._attr_device_info = device
 
     async def async_added_to_hass(self) -> None:
@@ -665,9 +711,19 @@ class ElectricityFlowModeSensor(SensorEntity):
         self.async_on_remove(self._engine.async_add_listener(self.async_write_ha_state))
 
     @property
+    def options(self) -> list[str]:
+        """Return the modes the device can be in."""
+        if self._unit.kind == KIND_HEAT_PUMP:
+            return list(MODES)
+        modes = dict.fromkeys((*self._engine.unit_modes(self._unit), MODE_STANDBY))
+        return [self._engine.mode_name(self._unit_id, mode) for mode in modes]
+
+    @property
     def native_value(self) -> str | None:
         """Return the mode now."""
-        return self._engine.current_mode(self._unit_id)
+        if (mode := self._engine.current_mode(self._unit_id)) is None:
+            return None
+        return self._engine.mode_name(self._unit_id, mode)
 
 
 def _price_source_attributes(source: str) -> dict[str, str]:

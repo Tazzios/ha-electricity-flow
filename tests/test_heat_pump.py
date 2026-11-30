@@ -416,3 +416,20 @@ async def test_energy_sensors_of_other_devices(
         hass.states.get("sensor.ef_kwh_laadpaal_grid_day").name
         == "Laadpaal Day kWh – Grid to Laadpaal"
     )
+
+
+async def test_moved_energy_keeps_its_mode(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """The house meter reports early, the airco later, when it is already cooling."""
+    await _setup(hass, freezer, [device("grid", "Grid", GRID), _heat_pump(max_spread_minutes=5)])
+    await _at(hass, freezer, 5 * 60)
+    await _set(hass, "sensor.p1_import", 101)
+    await _set(hass, "sensor.airco", 0)
+    await _climate(hass, "climate.woonkamer", "cool")
+    await _at(hass, freezer, 10 * 60)
+    # Heating in the first 5 minutes had no energy: all 0.8 kWh is cooling,
+    # measured in minutes without house consumption
+    await _set(hass, "sensor.airco", 0.8)
+    assert _val(hass, "sensor.ef_output_airco_cooling_kwh") == pytest.approx(0.8)
+    assert _val(hass, "sensor.ef_output_airco_heating_kwh") == 0.0

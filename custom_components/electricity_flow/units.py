@@ -124,6 +124,18 @@ class Unit:
         return (*self.climate_entities, *((self.mode_sensor,) if self.mode_sensor else ()))
 
     @property
+    def has_modes(self) -> bool:
+        """Return whether the energy of the device is divided over modes.
+
+        A heat pump always, another device with a mode sensor or stand-by power.
+        """
+        if self.kind == KIND_HEAT_PUMP:
+            return True
+        return self.kind == KIND_CONSUMER and (
+            self.mode_sensor is not None or self.standby_power is not None
+        )
+
+    @property
     def is_consumer(self) -> bool:
         """Return whether the device gets its share of the house (a consumer or heat pump)."""
         return self.kind in CONSUMER_KINDS

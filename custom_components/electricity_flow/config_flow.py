@@ -18,6 +18,7 @@ import voluptuous as vol
 
 from homeassistant.config_entries import (
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     ConfigSubentryFlow,
@@ -37,6 +38,7 @@ from .const import (
     CONF_CLIMATE_ENTITIES,
     CONF_DIAGNOSTIC_SENSORS,
     CONF_ENERGY_SENSORS,
+    CONF_FORGET_MODES,
     CONF_GRID_EXPORT_SENSOR,
     CONF_GRID_IMPORT_SENSOR,
     CONF_MAX_SPREAD_MINUTES,
@@ -281,7 +283,7 @@ def _device_schema(hass: HomeAssistant, kind: str, defaults: dict[str, Any]) -> 
         # One meter per field (stored as a list of one)
         for key in KIND_METERS[kind]:
             current = _single(defaults.get(key))
-            fields[vol.Optional(key, description={"suggested_value": current})] = meter_selector(
+            fields[vol.Required(key, description={"suggested_value": current})] = meter_selector(
                 hass, current, multiple=False
             )
     if kind in CONSUMER_KINDS:
@@ -319,6 +321,33 @@ def _modes_schema(defaults: dict[str, Any]) -> Any:
     )
 
 
+def _forget_schema(known: dict[str, str]) -> Any:
+    """Third page of a changed device: the modes to remove."""
+    options = [selector.SelectOptionDict(value=key, label=name) for key, name in known.items()]
+    return vol.Schema(
+        {
+            vol.Optional(CONF_FORGET_MODES): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=options, multiple=True)
+            )
+        }
+    )
+
+
+def _device_modes_schema(defaults: dict[str, Any]) -> Any:
+    """Second page of a device: its mode sensor and stand-by power."""
+    fields: dict[Any, Any] = {
+        vol.Optional(
+            CONF_MODE_SENSOR, description={"suggested_value": defaults.get(CONF_MODE_SENSOR)}
+        ): DEVICE_MODE_SELECTOR,
+        # A default (0 = off) so the field always shows its label
+        vol.Optional(
+            CONF_STANDBY_POWER,
+            default=parse_standby_power(defaults.get(CONF_STANDBY_POWER)) or 0,
+        ): STANDBY_SELECTOR,
+    }
+    return vol.Schema(fields)
+
+
 SPREAD_SELECTOR = selector.NumberSelector(
     selector.NumberSelectorConfig(
         min=1,
@@ -337,6 +366,13 @@ CLIMATE_SELECTOR = selector.EntitySelector(
 # Optional: a sensor or select whose state is the mode
 MODE_SENSOR_SELECTOR = selector.EntitySelector(
     selector.EntitySelectorConfig(domain=["sensor", "select", "input_select"])
+)
+
+# The mode sensor of a device: every state is a mode
+DEVICE_MODE_SELECTOR = selector.EntitySelector(
+    selector.EntitySelectorConfig(
+        domain=["sensor", "select", "input_select", "binary_sensor", "input_boolean", "climate"]
+    )
 )
 
 STANDBY_SELECTOR = selector.NumberSelector(
@@ -360,7 +396,7 @@ def _single(value: Any) -> str | None:
 class DeviceSubentryFlow(ConfigSubentryFlow):
     """Add or change the grid, a solar set, a battery, a consumer or a heat pump."""
 
-    # A heat pump: the title and data of the first page, until the second is done
+    # A device or heat pump: title and data of page one, until page two is done
     _pending: tuple[str, dict[str, Any]] | None = None
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
@@ -457,6 +493,77 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
         """Second page of a heat pump when it is changed."""
         return await self._async_modes_form(user_input, "reconfigure_heat_pump_modes")
 
+    async def async_step_consumer_modes(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Second page of a new device: its mode sensor and stand-by power."""
+        return await self._async_device_modes_form(user_input, "consumer_modes")
+
+    async def async_step_reconfigure_consumer_modes(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Second page of a device when it is changed."""
+        return await self._async_device_modes_form(user_input, "reconfigure_consumer_modes")
+
+    async def _async_device_modes_form(
+        self, user_input: dict[str, Any] | None, step_id: str
+    ) -> SubentryFlowResult:
+        if self._pending is None:
+            return await self.async_step_user()
+        title, data = self._pending
+        entry = self._get_entry()
+        subentry = self._get_reconfigure_subentry() if self._reconfiguring else None
+        engine = entry.runtime_data if entry.state is ConfigEntryState.LOADED else None
+        if user_input is None:
+            return self.async_show_form(
+                step_id=step_id,
+                data_schema=_device_modes_schema(dict(subentry.data) if subentry else {}),
+                description_placeholders={"name": title},
+            )
+        data = dict(data)
+        if sensor := user_input.get(CONF_MODE_SENSOR):
+            data[CONF_MODE_SENSOR] = sensor
+        if (power := parse_standby_power(user_input.get(CONF_STANDBY_POWER))) is not None:
+            data[CONF_STANDBY_POWER] = power
+        # The same mode sensor with modes seen before: ask which to remove
+        if (
+            subentry
+            and engine
+            and engine.known_modes.get(subentry.subentry_id)
+            and data.get(CONF_MODE_SENSOR)
+            and data[CONF_MODE_SENSOR] == subentry.data.get(CONF_MODE_SENSOR)
+        ):
+            self._pending = (title, data)
+            return await self.async_step_reconfigure_consumer_forget()
+        self._pending = None
+        return self._async_save(title, data)
+
+    async def async_step_reconfigure_consumer_forget(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Third page of a device when it is changed: modes to remove."""
+        if self._pending is None:
+            return await self.async_step_user()
+        title, data = self._pending
+        entry = self._get_entry()
+        subentry = self._get_reconfigure_subentry()
+        engine = entry.runtime_data if entry.state is ConfigEntryState.LOADED else None
+        if user_input is None:
+            known = engine.known_modes.get(subentry.subentry_id, {}) if engine else {}
+            return self.async_show_form(
+                step_id="reconfigure_consumer_forget",
+                data_schema=_forget_schema(dict(known)),
+                description_placeholders={"name": title},
+            )
+        self._pending = None
+        forget = user_input.get(CONF_FORGET_MODES)
+        if forget and engine:
+            engine.forget_modes(subentry.subentry_id, forget)
+            if dict(subentry.data) == data and subentry.title == title:
+                # Nothing else changed: reload to remove the sensors
+                self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self._async_save(title, data)
+
     async def _async_modes_form(
         self, user_input: dict[str, Any] | None, step_id: str
     ) -> SubentryFlowResult:
@@ -517,8 +624,7 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
                 errors[CONF_NAME] = "name_required"
             elif any(sub.title.casefold() == name.casefold() for sub in others):
                 errors[CONF_NAME] = "name_not_unique"
-            if not any(values[key] for key in meter_keys):
-                errors["base"] = "no_meters"
+            errors.update({key: "no_meters" for key in meter_keys if not values[key]})
             if kind == KIND_BATTERY and set(values[CONF_BATTERY_CHARGE_SENSORS]) & set(
                 values[CONF_BATTERY_DISCHARGE_SENSORS]
             ):
@@ -577,10 +683,15 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
                 else:
                     title = str(values.pop(CONF_NAME))
                 data = {CONF_KIND: kind, **values}
-                if kind == KIND_HEAT_PUMP:
-                    # The mode and stand-by power on a second page
+                if kind in CONSUMER_KINDS:
+                    # The modes and stand-by power on a second page
                     self._pending = (title, data)
-                    return await self._async_modes_form(None, f"{step_id or kind}_modes")
+                    modes_form = (
+                        self._async_modes_form
+                        if kind == KIND_HEAT_PUMP
+                        else self._async_device_modes_form
+                    )
+                    return await modes_form(None, f"{step_id or kind}_modes")
                 return self._async_save(title, data)
             defaults = values
         return self.async_show_form(

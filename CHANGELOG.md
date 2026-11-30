@@ -5,93 +5,32 @@ way to the next release.
 
 ## 0.13.1 - unreleased
 
-Nothing changes for existing devices: the new option is off.
-
-### Added
-- **kWh sensors per day and month** is now an option of every device (grid, solar set,
-  battery, consumer, heat pump), on the first page of its form. A device gets a sensor
-  for today and this month of every flow, for example `sensor.ef_kwh_marstek_battery_home_day`;
-  a consumer what it used (`sensor.ef_kwh_<name>_day`) and its part from solar, battery and
-  grid (`sensor.ef_kwh_<name>_solar_day`, ...); a heat pump also every mode.
-
-### Changed
-- The heat pump form has two pages. The second has the **climate devices** (the
-  integration finds the active mode from them), an optional **mode sensor** and the
-  stand-by power. A mode sensor wins over the climate devices; while it is unavailable
-  the climate devices count.
-- The stand-by power of a heat pump starts at 0 (= off).
-- The cost sensors show the sign of the currency of Home Assistant as icon (for example
-  € for EUR, $ for USD), instead of a cash icon.
-
-## 0.13.0 - unreleased
-
-Nothing changes until you add a heat pump.
-
-### Added
-- **Heat pump**: add a heat pump or airco with **Add device → Heat pump**. It is a
-  consumer with one energy meter, whose energy is also divided over the mode it runs in:
-  **cooling**, **heating**, **other** or **stand-by**, every minute by the seconds in each
-  mode. Each mode gets the same mix of solar, battery and grid as the house in that minute.
-- The mode comes from one or more climate entities (their `hvac_action` when they have
-  one, otherwise their mode; optional, without them all energy is other except the minutes
-  below the stand-by power) or from a sensor or select with the mode as state (`cool`, `heat`,
-  `off`, `Koelen`, `Verwarmen`, `Standby`, ...). With more than one, cooling wins over
-  heating and heating over other; it is stand-by only when all are off. Fan, dry and auto
-  count as other. An unavailable entity keeps its mode for 5 minutes, then it is other.
-- Optional **stand-by power** (W): a minute with an average power below it is stand-by,
-  whatever the mode.
-- Sensors per heat pump: its mode now (`sensor.ef_<name>_mode`), the cost per mode for
-  today and this month (`sensor.ef_price_<name>_heating_day`, also `cooling`, `other`,
-  `standby`), next to its total `sensor.ef_price_<name>_day`. With the option **kWh sensors
-  per day and month**: `sensor.ef_kwh_<name>_day` and `sensor.ef_kwh_<name>_<mode>_day`
-  (also `_month`). With the diagnostic sensors also the kWh per mode in the quarter.
-- The modes together are exactly the total of the heat pump.
-
-## 0.12.1 - unreleased
-
-Existing sensors get their new entity id by themselves (with their history). Update
-dashboards and automations that use the old ids.
-
-### Changed
-- The total of a device is named after the device instead of "Total", like the House:
-  `sensor.ef_price_<device>_day` / `_month`, "Day € – <device>". For example
-  `sensor.ef_net_price_total_day` "Day € – Total" becomes `sensor.ef_price_net_day`
-  "Day € – Net". For the grid, solar sets, batteries and consumers.
-- The kWh sensors of a consumer are named after it: `sensor.ef_output_<consumer>_kwh`
-  "kWh quarter – <consumer>" and `sensor.ef_output_solar_<consumer>_kwh` "kWh quarter –
-  Solar to <consumer>" (also battery and grid).
-- An entity id you changed yourself stays as it is. A device whose name would give the
-  id of a House sensor (for example "Rest") gets `_2` in its ids.
-
-## 0.12.0 - unreleased
-
-Nothing changes until you add a consumer.
+Includes the unreleased versions 0.11.0 to 0.13.0. Existing sensors get new entity ids
+by themselves (with their history); update dashboards and automations that use the old
+ids. Your numbers will look different than before (see Changed).
 
 ### Added
 - **Consumers**: add a device in the house with its own energy meter, for example a
-  car charger or a heat pump, with **Add device → Consumer**. Every minute it gets its
-  share of the house consumption, with the same mix of solar, battery and grid as the
-  house in that minute. Its cost is that energy at the prices of those sources.
-- Per consumer a total for today and this month (when the flows to home have a
-  price) and, with the diagnostic sensors, its kWh per source and its consumption in
-  the current quarter.
+  car charger, with **Add device → Device**. Every minute it gets its share of the
+  house consumption, with the same mix of solar, battery and grid as the house in that
+  minute. Its cost is that energy at the prices of those sources.
 - **Rest of house** on the House device: the part of the house that no consumer
-  measures, as cost sensors `sensor.ef_price_rest_day` / `_month` and diagnostic
-  sensor `sensor.ef_output_rest_kwh`. Only while there is at least one consumer. The
-  consumers and the rest together are exactly the house.
+  measures (`sensor.ef_price_rest_day` / `_month`). The consumers and the rest together
+  are exactly the house.
 - Per consumer the **Maximum spread** (1 to 60 minutes, default 5): for a meter that
   updates slowly, set it to about the time between two updates.
+- **Heat pump**: add a heat pump or airco with **Add device → Heat pump**. It is a
+  consumer whose energy is also divided over the mode it runs in: **cooling**,
+  **heating**, **other** or **stand-by**, with the cost per mode. The mode comes from
+  climate entities or from a mode sensor; an optional **stand-by power** (W) counts
+  minutes below it as stand-by.
+- **Modes of a device** (optional): choose a **mode sensor** and every state becomes a
+  mode with its own cost and kWh sensors, and/or a **stand-by power**. Old modes can be
+  removed when changing the device; emptying the mode sensor removes their sensors.
+- **kWh sensors per day and month** as an option of every device
+  (for example `sensor.ef_kwh_marstek_battery_home_day`).
 - Repair issue when the meter of a consumer measured more than 5% more than fitted in
   the house consumption during a day (checked at midnight).
-
-### Changed
-- When the consumers together measure more than the house used in a minute, they are
-  scaled down to the house consumption and the rest of the house is 0, never negative.
-
-## 0.11.0 - unreleased
-
-Nothing to set: this works by itself after the update. Your numbers will look
-different than before (see Changed).
 
 ### Changed
 - The flows are calculated **per minute** and added up per quarter. Grid import and
@@ -99,13 +38,17 @@ different than before (see Changed).
   more grid → home and solar → grid, and somewhat less solar → home, closer to what
   your meter and energy supplier count.
 - The energy of a meter reading is spread over the time since the previous reading
-  of that meter (at most 5 minutes), so meters that update at different rates (a P1
-  meter every second, an inverter every few minutes) still line up.
-- Flows are divided over solar sets and batteries per minute.
-- Costs are still booked per quarter with the average price of the quarter. Entity
-  ids, names and sensors are unchanged.
-- A quarter that was running during the update continues; its energy so far is
-  spread over its minutes.
+  of that meter (at most 5 minutes), so meters that update at different rates still
+  line up. Costs are still booked per quarter with the average price of the quarter.
+- The total of a device is named after the device, like the House:
+  `sensor.ef_price_<device>_day` / `_month`, "Day € – <device>" (for example
+  `sensor.ef_net_price_total_day` becomes `sensor.ef_price_net_day`). The kWh sensors of
+  a consumer are named after it too. An entity id you changed yourself stays as it is.
+- When the consumers together measure more than the house used in a minute, the excess
+  moves to minutes of the same quarter with room left; only what does not fit in the
+  whole quarter is left out.
+- All meters are required in the forms; a battery needs both its charge and its
+  discharge meter.
 
 ## 0.10.2 - 2026-11-23
 
@@ -134,7 +77,6 @@ set them again on the devices.
 - A solar set has one meter; a battery one charge and one discharge meter.
 - Meter pickers only show energy sensors (Wh, kWh, MWh), price pickers only prices
   per energy.
-- Price fields are labelled "Price – <flow>".
 - Entity ids contain the name of the device, for example
   `sensor.ef_marstek_price_battery_home_day`.
 
@@ -145,16 +87,6 @@ set them again on the devices.
 ### Fixed
 - No more warnings about deprecated `via_device` and `async_get_device`.
 - Works with the schema types of the newest Home Assistant.
-
-## 0.10.0 - 0.10.1 (test versions)
-
-First versions with prices at the source, device totals and diagnostic sensors;
-included in 0.10.2.
-
-## 0.9.0 - 0.9.2 (test versions)
-
-First versions with the grid, solar sets and batteries as separate devices;
-included in 0.10.2.
 
 ## 0.8.0 - 2026-11-22
 
@@ -178,7 +110,6 @@ included in 0.10.2.
 ### Changed
 - New installations get entity ids generated by Home Assistant; existing ones keep
   theirs.
-- Quarter attributes of the cost sensors are not recorded.
 - Minimum Home Assistant version 2025.3.0.
 
 ### Added

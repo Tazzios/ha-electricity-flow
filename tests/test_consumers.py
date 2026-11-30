@@ -17,7 +17,11 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 
-from custom_components.electricity_flow.calculation import FlowResult, split_consumers
+from custom_components.electricity_flow.calculation import (
+    FlowResult,
+    fit_to_house,
+    split_consumers,
+)
 from custom_components.electricity_flow.const import DOMAIN
 
 from .helpers import device
@@ -107,6 +111,31 @@ def test_split_consumers_same_mix_and_scaling() -> None:
     # No house consumption: nothing fits
     split = split_consumers(FlowResult(), {}, {"car": 1.0}, "rest", "consumption")
     assert split.counted == {"car": 0.0}
+
+
+def test_fit_to_house_moves_excess_to_minutes_with_room() -> None:
+    # Too much in the first minute, room in the next two: nothing is lost
+    slots = fit_to_house([1.0, 2.0, 3.0], [{"car": 2.0}, {"car": 1.0}, {"car": 1.0}])
+    assert [s.counted["car"] for s in slots] == pytest.approx([1.0, 4 / 3, 5 / 3])
+    assert sum(s.excess["car"] for s in slots) == 1.0
+
+    # More than the house over the whole period: only that is left out
+    slots = fit_to_house([0.0, 1.0], [{"car": 2.0, "pump": 1.0}, {"car": 0.0, "pump": 0.0}])
+    assert slots[0].counted == {"car": 0.0, "pump": 0.0}
+    assert slots[1].counted == pytest.approx({"car": 2 / 3, "pump": 1 / 3})
+
+
+async def test_meters_out_of_step_lose_nothing(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """The house meter and the consumer report in different minutes."""
+    await _setup(hass, freezer, [_consumer("Laadpaal", "sensor.charger", max_spread_minutes=1)])
+    await _at(hass, freezer, 5 * 60)
+    await _set(hass, "sensor.p1_import", 101)
+    await _at(hass, freezer, 10 * 60)
+    await _set(hass, "sensor.charger", 0.8)
+    assert _val(hass, "sensor.ef_output_laadpaal_kwh") == pytest.approx(0.8)
+    assert _val(hass, "sensor.ef_output_rest_kwh") == pytest.approx(0.2)
 
 
 async def test_consumer_gets_its_share_and_costs(
@@ -209,6 +238,9 @@ async def test_add_and_change_consumer(hass: HomeAssistant, freezer: FrozenDateT
         result["flow_id"],
         {"name": "Laadpaal", "consumer_sensors": "sensor.charger", "max_spread_minutes": 15},
     )
+    # The second page (modes) left empty: a device without modes
+    assert result["step_id"] == "consumer_modes"
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {
         "kind": "consumer",
@@ -232,6 +264,7 @@ async def test_add_and_change_consumer(hass: HomeAssistant, freezer: FrozenDateT
         result["flow_id"],
         {"name": "Laadpaal", "consumer_sensors": "sensor.charger", "max_spread_minutes": 30.0},
     )
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {})
     assert result["reason"] == "reconfigure_successful"
     # Whole minutes
     assert entry.subentries[consumer.subentry_id].data["max_spread_minutes"] == 30

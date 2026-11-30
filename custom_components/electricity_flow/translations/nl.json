@@ -251,6 +251,28 @@
       },
       "consumer_grid_to_home_energy_month": {
         "name": "Maand kWh – Net naar {name}"
+      },
+      "device_current_mode": {
+        "name": "Stand",
+        "state": {
+          "other": "Overig",
+          "standby": "Stand-by"
+        }
+      },
+      "device_mode": {
+        "name": "kWh kwartier – {name} {mode}"
+      },
+      "device_mode_cost_day": {
+        "name": "Dag {currency} – {name} {mode}"
+      },
+      "device_mode_energy_day": {
+        "name": "Dag kWh – {name} {mode}"
+      },
+      "device_mode_cost_month": {
+        "name": "Maand {currency} – {name} {mode}"
+      },
+      "device_mode_energy_month": {
+        "name": "Maand kWh – {name} {mode}"
       }
     }
   },
@@ -294,7 +316,7 @@
     },
     "consumer_too_high": {
       "title": "Meter van {name} meet meer dan het huis verbruikt",
-      "description": "Gisteren mat de meter van de verbruiker {name} {percent}% meer dan er in het verbruik van het huis paste. Dat deel wordt niet meegeteld voor {name}, en Overig huis is in die minuten 0.\n\nControleer of de meter een apparaat in huis meet (achter de netmeter), of hij niet ook voor het net, een zonneset of een accu is gekozen, en of hij vaak genoeg bijwerkt. Kies voor een meter die traag bijwerkt bij **Maximale spreiding** ongeveer de tijd tussen twee updates, via de verbruiker in **Instellingen → Apparaten en diensten → Electricity Flow**. Deze melding verdwijnt na een dag zonder dit probleem."
+      "description": "Gisteren mat de meter van het apparaat {name} {percent}% meer dan er in het verbruik van het huis paste. Dat deel wordt niet meegeteld voor {name}, en Overig huis is in die minuten 0.\n\nControleer of de meter een apparaat in huis meet (achter de netmeter), of hij niet ook voor het net, een zonneset of een accu is gekozen, en of hij vaak genoeg bijwerkt. Kies voor een meter die traag bijwerkt bij **Maximale spreiding** ongeveer de tijd tussen twee updates, via de verbruiker in **Instellingen → Apparaten en diensten → Electricity Flow**. Deze melding verdwijnt na een dag zonder dit probleem."
     }
   },
   "config_subentries": {
@@ -307,12 +329,12 @@
       "abort": {
         "reconfigure_successful": "Het apparaat is gewijzigd.",
         "grid_already_added": "Het net is al toegevoegd. Wijzig het via het menu van het apparaat Net.",
-        "house_nothing_to_change": "Huis heeft geen instellingen. De kosten van Huis komen uit de prijzen bij Net, je zonnesets en accu's. Voeg een verbruiker of warmtepomp toe voor een apparaat in huis met een eigen meter."
+        "house_nothing_to_change": "Huis heeft geen instellingen. De kosten van Huis komen uit de prijzen bij Net, je zonnesets en accu's. Voeg een apparaat of warmtepomp toe voor iets in huis met een eigen meter."
       },
       "error": {
         "name_required": "Vul een naam in.",
         "name_not_unique": "Er is al een apparaat met deze naam.",
-        "no_meters": "Kies minstens één meter.",
+        "no_meters": "Kies een meter, dit veld is verplicht.",
         "meter_in_use": "Deze meter hoort al bij een ander apparaat.",
         "same_battery_meter": "Laden en ontladen moeten verschillende meters zijn.",
         "invalid_unit": "Deze sensor is geen energiesensor in Wh, kWh of MWh.",
@@ -330,7 +352,7 @@
             "grid": "Netaansluiting",
             "solar": "Zonnepanelenset",
             "battery": "Accu",
-            "consumer": "Verbruiker (in huis)",
+            "consumer": "Apparaat",
             "heat_pump": "Warmtepomp of airco (per stand)"
           }
         },
@@ -479,8 +501,8 @@
           }
         },
         "consumer": {
-          "title": "Verbruiker toevoegen",
-          "description": "Een apparaat in huis met een eigen energiemeter, bijvoorbeeld een laadpaal of warmtepomp. Elke minuut krijgt het zijn deel van het huisverbruik, met dezelfde mix van zon, accu en net als het huis, en de kosten tegen de prijzen van die bronnen. Wat de verbruikers niet meten, is Overig huis.",
+          "title": "Apparaat toevoegen",
+          "description": "Een apparaat in huis met een eigen energiemeter, bijvoorbeeld een laadpaal of vaatwasser. Elke minuut krijgt het zijn deel van het verbruik van het huis, met dezelfde mix van zon, accu en net als het huis, en de kosten tegen de prijzen van die bronnen. Wat de apparaten niet meten is de rest van het huis.",
           "data": {
             "name": "Naam",
             "consumer_sensors": "Energiemeter",
@@ -495,8 +517,8 @@
           }
         },
         "reconfigure_consumer": {
-          "title": "Verbruiker wijzigen",
-          "description": "Een apparaat in huis met een eigen energiemeter, bijvoorbeeld een laadpaal of warmtepomp. Elke minuut krijgt het zijn deel van het huisverbruik, met dezelfde mix van zon, accu en net als het huis, en de kosten tegen de prijzen van die bronnen. Wat de verbruikers niet meten, is Overig huis.",
+          "title": "Apparaat wijzigen",
+          "description": "Een apparaat in huis met een eigen energiemeter, bijvoorbeeld een laadpaal of vaatwasser. Elke minuut krijgt het zijn deel van het verbruik van het huis, met dezelfde mix van zon, accu en net als het huis, en de kosten tegen de prijzen van die bronnen. Wat de apparaten niet meten is de rest van het huis.",
           "data": {
             "name": "Naam",
             "consumer_sensors": "Energiemeter",
@@ -512,7 +534,7 @@
         },
         "heat_pump": {
           "title": "Warmtepomp toevoegen",
-          "description": "Een warmtepomp of airco met een eigen energiemeter. Net als een verbruiker krijgt hij elke minuut zijn deel van het huis, en zijn verbruik wordt ook verdeeld over de stand waarin hij draait: koelen, verwarmen, overig of stand-by. De stand komt uit zijn klimaatentiteiten of een modus-sensor.",
+          "description": "Een warmtepomp of airco met een eigen energiemeter. Net als een apparaat krijgt hij elke minuut zijn deel van het huis, en zijn verbruik wordt ook verdeeld over de stand waarin hij draait: koelen, verwarmen, overig of stand-by. De stand komt uit zijn klimaatentiteiten of een modus-sensor.",
           "data": {
             "name": "Naam",
             "consumer_sensors": "Energiemeter",
@@ -528,7 +550,7 @@
         },
         "reconfigure_heat_pump": {
           "title": "Warmtepomp wijzigen",
-          "description": "Een warmtepomp of airco met een eigen energiemeter. Net als een verbruiker krijgt hij elke minuut zijn deel van het huis, en zijn verbruik wordt ook verdeeld over de stand waarin hij draait: koelen, verwarmen, overig of stand-by. De stand komt uit zijn klimaatentiteiten of een modus-sensor.",
+          "description": "Een warmtepomp of airco met een eigen energiemeter. Net als een apparaat krijgt hij elke minuut zijn deel van het huis, en zijn verbruik wordt ook verdeeld over de stand waarin hij draait: koelen, verwarmen, overig of stand-by. De stand komt uit zijn klimaatentiteiten of een modus-sensor.",
           "data": {
             "name": "Naam",
             "consumer_sensors": "Energiemeter",
@@ -568,6 +590,40 @@
             "climate_entities": "Optioneel. De klimaatentiteiten van deze warmtepomp (bijvoorbeeld elke binnenunit). De integratie bepaalt welke stand actief is: koelen gaat voor verwarmen, verwarmen voor overig; stand-by alleen als alles uit staat. Ventileren, drogen en auto tellen als overig.",
             "mode_sensor": "Optioneel. Een sensor of select met de stand als waarde (cool, heat, off, Koelen, Verwarmen, Standby). Ingevuld gaat hij voor de klimaatapparaten (die tellen zolang hij onbeschikbaar is). Zonder klimaatapparaten en modus-sensor telt alles als overig, behalve de minuten onder de stand-by-grens.",
             "standby_power": "Optioneel. Een minuut met een gemiddeld vermogen hieronder telt als stand-by, wat de stand ook is. 0: alleen stand-by als de warmtepomp uit staat."
+          }
+        },
+        "consumer_modes": {
+          "title": "Standen (optioneel)",
+          "description": "Verdeel de energie van {name} over standen. Laat alles leeg om alleen de totalen te houden.",
+          "data": {
+            "mode_sensor": "Modus-sensor",
+            "standby_power": "Stand-by-grens"
+          },
+          "data_description": {
+            "mode_sensor": "Optioneel. Een entiteit met de stand als waarde (bijvoorbeeld een sensor of select). Elke waarde wordt een eigen stand met eigen sensoren; kies dus geen entiteit met getallen of vrije tekst. Zonder modus-sensor telt alles als overig, behalve de minuten onder de stand-by-grens.",
+            "standby_power": "Optioneel. Een minuut met een gemiddeld vermogen hieronder telt als stand-by, wat de stand ook is. 0: uit."
+          }
+        },
+        "reconfigure_consumer_modes": {
+          "title": "Standen (optioneel)",
+          "description": "Verdeel de energie van {name} over standen. Laat alles leeg om alleen de totalen te houden.",
+          "data": {
+            "mode_sensor": "Modus-sensor",
+            "standby_power": "Stand-by-grens"
+          },
+          "data_description": {
+            "mode_sensor": "Optioneel. Een entiteit met de stand als waarde (bijvoorbeeld een sensor of select). Elke waarde wordt een eigen stand met eigen sensoren; kies dus geen entiteit met getallen of vrije tekst. Zonder modus-sensor telt alles als overig, behalve de minuten onder de stand-by-grens.",
+            "standby_power": "Optioneel. Een minuut met een gemiddeld vermogen hieronder telt als stand-by, wat de stand ook is. 0: uit."
+          }
+        },
+        "reconfigure_consumer_forget": {
+          "title": "Standen wissen",
+          "description": "De standen die tot nu toe bij {name} zijn voorgekomen.",
+          "data": {
+            "forget_modes": "Standen wissen"
+          },
+          "data_description": {
+            "forget_modes": "Optioneel. De aangevinkte standen en hun sensoren worden bij opslaan verwijderd. Een stand die terugkomt, wordt opnieuw gemaakt. Niets aangevinkt: alles blijft."
           }
         }
       }
