@@ -722,7 +722,8 @@ class ElectricityFlowEngine:
     def _unit_mode(self, unit: Unit, now: datetime) -> str:
         """Return the mode of a device.
 
-        A device: what its mode sensor tells. A heat pump: the mode sensor when it has one and it tells a mode, otherwise the
+        A device: what its mode sensor tells. A heat pump: the mode sensor
+        when it has one and it tells a mode, otherwise the
         mode the integration finds from its climate entities.
         """
         if unit.kind != KIND_HEAT_PUMP:

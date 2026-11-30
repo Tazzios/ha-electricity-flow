@@ -255,9 +255,7 @@ async def async_setup_entry(
     def add_mode(unit: Unit, mode: str) -> None:
         """Make the sensors of a mode a device reports for the first time."""
         unit_dev = unit_device(entry, unit)
-        new = _mode_sensors(
-            engine, entry, unit, unit_dev, currency, [mode], diagnostic=diagnostic
-        )
+        new = _mode_sensors(engine, entry, unit, unit_dev, currency, [mode], diagnostic=diagnostic)
         if unit.energy_sensors:
             new += _energy_sensors(engine, entry, unit, unit_dev, [mode])
         if new:

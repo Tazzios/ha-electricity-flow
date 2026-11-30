@@ -71,9 +71,7 @@ def test_device_mode() -> None:
     assert device_mode("  ") is None
 
 
-async def test_modes_from_the_sensor(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory
-) -> None:
+async def test_modes_from_the_sensor(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
     hass.states.async_set(MODE, "Eco")
     entry = await _setup(hass, freezer, [_washer(mode_sensor=MODE)])
     assert hass.states.get("sensor.ef_washer_mode").state == "Eco"
@@ -118,9 +116,7 @@ async def test_modes_from_the_sensor(
     assert hass.states.get("sensor.ef_price_washer_day") is not None
 
 
-async def test_only_standby_power(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory
-) -> None:
+async def test_only_standby_power(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
     await _setup(hass, freezer, [_washer(standby_power=100)])
     assert hass.states.get("sensor.ef_washer_mode") is None
     assert hass.states.get("sensor.ef_price_washer_standby_day") is not None
