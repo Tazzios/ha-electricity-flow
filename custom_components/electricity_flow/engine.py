@@ -618,6 +618,7 @@ class ElectricityFlowEngine:
 
     def unit_modes(self, unit: Unit) -> list[str]:
         """Return the modes of a device with modes (the built-in ones last)."""
+        modes: list[str]
         if unit.kind == KIND_HEAT_PUMP:
             known = self.known_modes.get(unit.id, {})
             modes = [m for m in (MODE_COOLING, MODE_HEATING) if m in known]
