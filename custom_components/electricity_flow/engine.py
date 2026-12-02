@@ -62,10 +62,11 @@ from .const import (
     DOMAIN,
     HOME_FLOWS,
     MAX_SPREAD_SECONDS,
+    MODE_COOLING,
+    MODE_HEATING,
     MODE_OTHER,
     MODE_STANDBY,
     MODE_UNAVAILABLE_SECONDS,
-    MODES,
     OUTPUT_PRECISION,
     PERIOD_MINUTES,
     REST_KEY,
@@ -242,10 +243,9 @@ class ElectricityFlowEngine:
         # (a ConsumerSplit with the modes as consumers)
         self.mode_units: list[Unit] = [unit for unit in self.units if unit.has_modes]
         self._timelines: dict[str, ModeTimeline] = {u.id: ModeTimeline() for u in self.mode_units}
-        # Not for heat pumps: unit id -> key -> name of the modes seen so far
-        self.known_modes: dict[str, dict[str, str]] = {
-            u.id: {} for u in self.mode_units if u.kind != KIND_HEAT_PUMP
-        }
+        # Unit id -> key -> name of the modes seen so far (a mode gets its
+        # sensors when it occurs for the first time)
+        self.known_modes: dict[str, dict[str, str]] = {u.id: {} for u in self.mode_units}
         # unit id -> (last known mode, moment its mode sensor became unavailable)
         self._device_values: dict[str, tuple[str | None, datetime | None]] = {}
         self._mode_listeners: list[Callable[[Unit, str], None]] = []
@@ -619,7 +619,12 @@ class ElectricityFlowEngine:
     def unit_modes(self, unit: Unit) -> list[str]:
         """Return the modes of a device with modes (the built-in ones last)."""
         if unit.kind == KIND_HEAT_PUMP:
-            return list(MODES)
+            known = self.known_modes.get(unit.id, {})
+            modes = [m for m in (MODE_COOLING, MODE_HEATING) if m in known]
+            modes.append(MODE_OTHER)
+            if unit.standby_power is not None or MODE_STANDBY in known:
+                modes.append(MODE_STANDBY)
+            return modes
         known = self.known_modes.get(unit.id, {})
         modes = [key for key in known if key != MODE_STANDBY]
         modes.append(MODE_OTHER)
@@ -665,7 +670,9 @@ class ElectricityFlowEngine:
         for entity_id in self.mode_entity_ids:
             self._set_mode_state(entity_id, self.hass.states.get(entity_id), now)
         for unit in self.mode_units:
-            self._timelines[unit.id].set(self.period_start, self._unit_mode(unit, now))
+            mode = self._unit_mode(unit, now)
+            self._learn_heat_pump_mode(unit, mode)
+            self._timelines[unit.id].set(self.period_start, mode)
 
     @callback
     def _set_entity_mode(self, entity_id: str, state: State | None, now: datetime) -> None:
@@ -714,6 +721,20 @@ class ElectricityFlowEngine:
             return
         new = mode not in self.unit_modes(unit)
         known[mode] = name
+        self._store.async_delay_save(self._data_to_save, 10)
+        if new:
+            for mode_callback in list(self._mode_listeners):
+                mode_callback(unit, mode)
+
+    def _learn_heat_pump_mode(self, unit: Unit, mode: str) -> None:
+        """Remember a mode of a heat pump that occurs for the first time."""
+        if unit.kind != KIND_HEAT_PUMP or mode == MODE_OTHER:
+            return
+        known = self.known_modes[unit.id]
+        if mode in known:
+            return
+        new = mode not in self.unit_modes(unit)
+        known[mode] = mode
         self._store.async_delay_save(self._data_to_save, 10)
         if new:
             for mode_callback in list(self._mode_listeners):
@@ -774,7 +795,9 @@ class ElectricityFlowEngine:
     def _update_modes(self, now: datetime) -> None:
         changed = False
         for unit in self.mode_units:
-            changed |= self._timelines[unit.id].set(now, self._unit_mode(unit, now))
+            mode = self._unit_mode(unit, now)
+            self._learn_heat_pump_mode(unit, mode)
+            changed |= self._timelines[unit.id].set(now, mode)
         if changed:
             self._recalculate()
             self._notify()

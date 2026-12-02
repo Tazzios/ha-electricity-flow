@@ -3,6 +3,11 @@
 All notable changes per version. Versions without a release were test versions on the
 way to the next release.
 
+## 0.13.2 - 2026-12-02
+
+### Changed
+- Heat pump modes (cooling, heating, standby) are only created once they occur. Without a climate or mode sensor only 'other' exists; standby only with a standby power or once seen.
+
 ## 0.13.1 - 2026-11-30
 
 Includes the unreleased versions 0.11.0 to 0.13.0. Existing sensors get new entity ids

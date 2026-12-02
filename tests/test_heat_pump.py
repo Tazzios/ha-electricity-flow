@@ -336,6 +336,37 @@ async def test_heat_pump_without_mode_entities(
     await _set(hass, "sensor.airco", 1.001)
     assert _val(hass, "sensor.ef_output_airco_standby_kwh") == 0.001
     assert _val(hass, "sensor.ef_output_airco_other_kwh") == 1.0
+    # With a stand-by power: other and stand-by, but no cooling or heating
+    assert hass.states.get("sensor.ef_output_airco_cooling_kwh") is None
+    assert hass.states.get("sensor.ef_output_airco_heating_kwh") is None
+
+
+async def test_only_the_modes_that_can_be_found(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """No climate, mode sensor or stand-by power: only "other" is made."""
+    await _setup(
+        hass,
+        freezer,
+        [device("heat_pump", "Airco", {"consumer_sensors": ["sensor.airco"]})],
+    )
+    assert hass.states.get("sensor.ef_price_airco_other_day") is not None
+    for mode in ("cooling", "heating", "standby"):
+        assert hass.states.get(f"sensor.ef_price_airco_{mode}_day") is None
+        assert hass.states.get(f"sensor.ef_output_airco_{mode}_kwh") is None
+
+
+async def test_modes_are_made_when_they_occur(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """With climates, a mode gets its sensors the first time it occurs."""
+    await _setup(hass, freezer, [_heat_pump()])
+    assert hass.states.get("sensor.ef_price_airco_heating_day") is not None
+    assert hass.states.get("sensor.ef_price_airco_cooling_day") is None
+    assert hass.states.get("sensor.ef_price_airco_standby_day") is None
+    await _at(hass, freezer, 60)
+    await _climate(hass, "climate.woonkamer", "cool")
+    assert hass.states.get("sensor.ef_price_airco_cooling_day") is not None
 
 
 async def test_mode_sensor_wins_over_climates(
