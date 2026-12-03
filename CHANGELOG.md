@@ -7,12 +7,11 @@ their changes are in the section of the next release.
 ## 0.14.0 - unreleased
 
 ### Added
-- **Energy dashboard**: take the grid, solar sets, batteries and devices over from the
-  Home Assistant energy dashboard, one by one or all at once.
-- A repair issue warns when the kWh meters differ from those of the energy dashboard.
+- **Energy dashboard**: Import configuration from the Home Assistant energy dashboard.
+- Warning when the kWh meters differ from those of the energy dashboard.
 
-### Changed
-- Heat pump modes (cooling, heating, standby) are only created once they occur.
+### Fixed
+- Heat pump modes are only created once they occur.
 
 ## 0.13.1 - 2026-11-30
 
