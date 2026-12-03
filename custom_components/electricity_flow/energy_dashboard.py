@@ -297,3 +297,33 @@ def async_listen_dashboard(hass: HomeAssistant, listener: Callable[[], Awaitable
             state["unsub"]()
 
     return _unsubscribe
+
+
+async def async_dashboard_consumers(hass: HomeAssistant, in_use: set[str]) -> list[tuple[str, str]]:
+    """Return the individual devices of the dashboard: (energy meter, name).
+
+    Only kWh meters that exist and that no other device uses; each meter once. The name
+    is the name in the dashboard, or else the name of the entity.
+    """
+    try:
+        from homeassistant.components.energy.data import async_get_manager
+
+        manager = await async_get_manager(hass)
+    except Exception:
+        return []
+    prefs: dict[str, Any] = dict(manager.data or {})
+    found: list[tuple[str, str]] = []
+    seen = set(in_use)
+    for item in prefs.get("device_consumption") or []:
+        if not isinstance(item, dict):
+            continue
+        meter = _meter(hass, item.get("stat_consumption"))
+        if not meter or meter in seen:
+            continue
+        seen.add(meter)
+        state = hass.states.get(meter)
+        name = item.get("name")
+        if not isinstance(name, str) or not name.strip():
+            name = state.name if state is not None and state.name else meter
+        found.append((meter, name.strip()))
+    return found

@@ -38,6 +38,8 @@ from .const import (
     CONF_BATTERY_CHARGE_SENSORS,
     CONF_BATTERY_DISCHARGE_SENSORS,
     CONF_CLIMATE_ENTITIES,
+    CONF_CONSUMER_SENSORS,
+    CONF_DASHBOARD_DEVICES,
     CONF_DIAGNOSTIC_SENSORS,
     CONF_ENERGY_SENSORS,
     CONF_FORGET_MODES,
@@ -55,7 +57,11 @@ from .const import (
     price_template_option,
 )
 from .cost import price_factor
-from .energy_dashboard import async_dashboard_defaults, async_dashboard_devices
+from .energy_dashboard import (
+    async_dashboard_consumers,
+    async_dashboard_defaults,
+    async_dashboard_devices,
+)
 from .engine import UNIT_TO_KWH
 from .units import (
     CONF_KIND,
@@ -271,9 +277,22 @@ CONF_NAME = "name"
 GRID_TITLES = {"nl": "Net", "de": "Netz"}
 
 
-def _no_fields() -> Any:
-    """A form with only a Submit button (the choice is made in the menu)."""
-    return vol.Schema({})
+def _dashboard_schema(consumers: list[str]) -> Any:
+    """The devices of the dashboard to add: all on, switch off to skip one."""
+    if not consumers:
+        return vol.Schema({})
+    options = [selector.SelectOptionDict(value=title, label=title) for title in consumers]
+    return vol.Schema(
+        {
+            vol.Required(CONF_DASHBOARD_DEVICES, default=consumers): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=options,
+                    multiple=True,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            )
+        }
+    )
 
 
 DASHBOARD_KINDS = (KIND_GRID, KIND_SOLAR, KIND_BATTERY)
@@ -458,6 +477,30 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
                     for key, value in fields.items()
                 }
             devices.append((kind, title, {CONF_KIND: kind, **data, CONF_ENERGY_SENSORS: False}))
+        # The individual devices of the dashboard (not the meters used above)
+        used = self._meters_in_use()
+        for _, _, data in devices:
+            for key in KIND_METERS.get(data[CONF_KIND], ()):
+                value = data.get(key) or []
+                used.update([value] if isinstance(value, str) else value)
+        for meter, name in await async_dashboard_consumers(self.hass, used):
+            title, number = name, 1
+            while title.casefold() in taken:
+                number += 1
+                title = f"{name} {number}"
+            taken.add(title.casefold())
+            devices.append(
+                (
+                    KIND_CONSUMER,
+                    title,
+                    {
+                        CONF_KIND: KIND_CONSUMER,
+                        CONF_CONSUMER_SENSORS: [meter],
+                        CONF_MAX_SPREAD_MINUTES: DEFAULT_SPREAD_MINUTES,
+                        CONF_ENERGY_SENSORS: False,
+                    },
+                )
+            )
         return devices
 
     async def async_step_dashboard(
@@ -467,14 +510,20 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
         devices = await self._dashboard_devices()
         if not devices:
             return await self.async_step_user()
+        consumers = [title for kind, title, _ in devices if kind == KIND_CONSUMER]
         if user_input is None:
             return self.async_show_form(
                 step_id="dashboard",
-                data_schema=_no_fields(),
+                data_schema=_dashboard_schema(consumers),
                 description_placeholders={
                     "devices": "\n".join(f"- {title}" for _, title, _ in devices)
                 },
             )
+        # Devices that are switched off in the form are not added
+        chosen = set(user_input.get(CONF_DASHBOARD_DEVICES, consumers))
+        devices = [d for d in devices if d[0] != KIND_CONSUMER or d[1] in chosen]
+        if not devices:
+            return self.async_abort(reason="nothing_to_add")
         entry = self._get_entry()
         # The last device is the result of this flow, the others are added directly
         for _, title, data in devices[:-1]:

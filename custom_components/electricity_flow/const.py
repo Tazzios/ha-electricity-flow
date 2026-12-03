@@ -116,3 +116,5 @@ CONF_FORGET_MODES: Final = "forget_modes"
 # Form field of the grid, solar and battery: copy the meters and prices (again) from
 # the energy dashboard of Home Assistant
 CONF_USE_ENERGY_DASHBOARD: Final = "use_energy_dashboard"
+# Form field of "add everything": the devices of the dashboard that are added
+CONF_DASHBOARD_DEVICES: Final = "devices"

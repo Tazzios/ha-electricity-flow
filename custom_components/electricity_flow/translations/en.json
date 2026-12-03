@@ -333,7 +333,8 @@
       "abort": {
         "reconfigure_successful": "The device has been changed.",
         "grid_already_added": "The grid has already been added. Change it with the menu of the grid device.",
-        "house_nothing_to_change": "The House has no settings. The costs of the House come from the prices on the Grid, your solar sets and batteries. Add a device or heat pump for something in the house with its own meter."
+        "house_nothing_to_change": "The House has no settings. The costs of the House come from the prices on the Grid, your solar sets and batteries. Add a device or heat pump for something in the house with its own meter.",
+        "nothing_to_add": "Nothing to add: every device is switched off."
       },
       "error": {
         "name_required": "Enter a name.",
@@ -639,7 +640,13 @@
         },
         "dashboard": {
           "title": "Add everything from the energy dashboard",
-          "description": "These devices are added with the meters and prices of the energy dashboard:\n\n{devices}\n\nYou can change each of them afterwards."
+          "description": "These devices are added with the meters and prices of the energy dashboard:\n\n{devices}\n\nYou can change each of them afterwards.",
+          "data": {
+            "devices": "Devices to add"
+          },
+          "data_description": {
+            "devices": "Devices from the energy dashboard. All are on; switch one off to skip it."
+          }
         }
       }
     }

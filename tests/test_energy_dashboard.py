@@ -34,9 +34,10 @@ SOURCES = [
 ]
 
 
-def _dashboard(sources):
+def _dashboard(sources, devices=()):
     manager = SimpleNamespace(
-        data={"energy_sources": sources}, async_listen_updates=lambda listener: lambda: None
+        data={"energy_sources": sources, "device_consumption": list(devices)},
+        async_listen_updates=lambda listener: lambda: None,
     )
 
     async def get_manager(hass):
@@ -258,3 +259,40 @@ async def test_mismatch_issue(hass: HomeAssistant) -> None:
         )
         await hass.async_block_till_done()
         assert registry.async_get_issue(DOMAIN, "dashboard_mismatch_meters") is None
+
+
+DEVICES = [
+    {"stat_consumption": "sensor.dishwasher", "name": "Vaatwasser"},
+    {"stat_consumption": "sensor.charger"},
+    {"stat_consumption": "sensor.solar_1"},  # used by a solar set: skipped
+    {"stat_consumption": "sensor.dishwasher"},  # twice: once
+    {"stat_consumption": "external:statistic"},
+]
+
+
+async def test_add_everything_with_devices(hass: HomeAssistant) -> None:
+    """The individual devices are added too; the ones switched off are not."""
+    _states(hass)
+    hass.states.async_set("sensor.dishwasher", 1, KWH)
+    hass.states.async_set("sensor.charger", 1, {**KWH, "friendly_name": "Laadpaal"})
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={"diagnostic_sensors": False})
+    entry.add_to_hass(hass)
+    with _dashboard(SOURCES, DEVICES):
+        result = await hass.config_entries.subentries.async_init(
+            (entry.entry_id, "device"), context={"source": "user"}
+        )
+        result = await hass.config_entries.subentries.async_configure(
+            result["flow_id"], {"next_step_id": "dashboard"}
+        )
+        schema = {str(k): k for k in result["data_schema"].schema}
+        # All devices of the dashboard are on by default
+        assert schema["devices"].default() == ["Vaatwasser", "Laadpaal"]
+        result = await hass.config_entries.subentries.async_configure(
+            result["flow_id"], {"devices": ["Laadpaal"]}
+        )
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+        subs = {s.title: s.data for s in entry.subentries.values()}
+        assert set(subs) == {"Grid", "Solar 1", "Solar 2", "Battery", "Laadpaal"}
+        assert subs["Laadpaal"]["kind"] == "consumer"
+        assert subs["Laadpaal"]["consumer_sensors"] == ["sensor.charger"]

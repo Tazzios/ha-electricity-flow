@@ -14,7 +14,10 @@ their changes are in the section of the next release.
   compared).
 - **Energy dashboard, all at once**: **Add device → Copy everything from the energy
   dashboard** adds the grid, all solar sets and all batteries of the dashboard in one go
-  (grid only if it is not added yet; it only shows when there is something to add).
+  (grid only if it is not added yet; it only shows when there is something to add). The
+  individual devices of the dashboard are added too, as devices with their own meter and
+  their name from the dashboard. They are all switched on in the form; switch one off to
+  skip it. The devices are not part of the warning about differing meters.
 - **Energy dashboard**: a new grid, solar set or battery starts filled in with the meters
   of the Home Assistant energy dashboard (a solar set or battery gets the first source
   that no other device uses). The grid import price (entity or fixed price) is taken for

@@ -333,7 +333,8 @@
       "abort": {
         "reconfigure_successful": "Het apparaat is gewijzigd.",
         "grid_already_added": "Het net is al toegevoegd. Wijzig het via het menu van het apparaat Net.",
-        "house_nothing_to_change": "Huis heeft geen instellingen. De kosten van Huis komen uit de prijzen bij Net, je zonnesets en accu's. Voeg een apparaat of warmtepomp toe voor iets in huis met een eigen meter."
+        "house_nothing_to_change": "Huis heeft geen instellingen. De kosten van Huis komen uit de prijzen bij Net, je zonnesets en accu's. Voeg een apparaat of warmtepomp toe voor iets in huis met een eigen meter.",
+        "nothing_to_add": "Niets om toe te voegen: alle apparaten staan uit."
       },
       "error": {
         "name_required": "Vul een naam in.",
@@ -639,7 +640,13 @@
         },
         "dashboard": {
           "title": "Alles toevoegen van het Energiedashboard",
-          "description": "Deze apparaten worden toegevoegd met de meters en prijzen van het Energiedashboard:\n\n{devices}\n\nJe kunt ze daarna elk nog wijzigen."
+          "description": "Deze apparaten worden toegevoegd met de meters en prijzen van het Energiedashboard:\n\n{devices}\n\nJe kunt ze daarna elk nog wijzigen.",
+          "data": {
+            "devices": "Apparaten om toe te voegen"
+          },
+          "data_description": {
+            "devices": "Apparaten uit het Energiedashboard. Ze staan allemaal aan; zet er een uit om hem over te slaan."
+          }
         }
       }
     }

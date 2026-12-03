@@ -34,7 +34,8 @@ your installation one device at a time with **Add device** on the integration pa
 Grid, solar set and battery start filled in with the meters and prices of the Home
 Assistant energy dashboard, when it has them (a one-time copy, you can change everything).
 **Add device → Copy everything from the energy dashboard** adds the grid, all solar sets
-and all batteries at once. Electricity Flow also warns (Settings → System → Repairs) when its kWh meters differ
+and all batteries at once, and the individual devices of the dashboard (you can switch
+off the ones you do not want). Electricity Flow also warns (Settings → System → Repairs) when its kWh meters differ
 from those of the energy dashboard. When changing one of them, tick **Copy from the energy dashboard** to fill it in again.
 
 - **Grid connection**: the grid import and export meter (only one grid), and optionally
