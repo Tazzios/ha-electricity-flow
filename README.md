@@ -122,11 +122,12 @@ mypy
 
 GitHub Actions run the same checks plus hassfest and the HACS validation.
 
-To release: raise `version` in `manifest.json`, add a section `## <version> - <date>`
-to `CHANGELOG.md` and merge to main. Then start **Actions → Release → Run workflow**:
-it creates the tag `v<version>` and the GitHub release, with that section as release
-note and `electricity_flow.zip`, the file HACS installs. Without a changelog section
-or for a version that already has a tag the release stops with an error.
+To release: raise `version` in `manifest.json`, add a section `## <version> - unreleased`
+to `CHANGELOG.md` (with the changes of any test versions since the last release folded
+in) and merge to main. Then start **Actions → Release → Run workflow**: it puts the date
+in place of "unreleased", creates the tag `v<version>` and the GitHub release, with that
+section as release note and `electricity_flow.zip`, the file HACS installs. Without a
+changelog section or for a version that already has a tag the release stops with an error.
 
 ## License
 

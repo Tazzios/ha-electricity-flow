@@ -1,11 +1,10 @@
 # Changelog
 
-All notable changes per version. Versions without a release were test versions on the
-way to the next release.
+All notable changes per version. A version that is not released yet has "unreleased"
+instead of a date; the release workflow fills in the date. Test versions are not listed:
+their changes are in the section of the next release.
 
-## 0.14.0 - 2026-12-03
-
-Includes 0.13.2.
+## 0.14.0 - unreleased
 
 ### Added
 - **Warning when the meters differ from the energy dashboard**: a repair issue lists the
@@ -24,10 +23,10 @@ Includes 0.13.2.
   stays empty. When changing a grid, solar set or battery, tick **Copy from the energy
   dashboard** to fill the form in again.
 
-## 0.13.2 - 2026-12-02
-
 ### Changed
-- Heat pump modes (cooling, heating, standby) are only created once they occur. Without a climate or mode sensor only 'other' exists; standby only with a standby power or once seen.
+- Heat pump modes (cooling, heating, standby) are only created once they occur. Without a
+  climate or mode sensor only 'other' exists; standby only with a standby power or once
+  seen.
 
 ## 0.13.1 - 2026-11-30
 
@@ -92,7 +91,12 @@ set them again on the devices.
   - Grid: what it delivered minus the energy fed back, at its price. It can go down.
 - Option **Diagnostic sensors** (at setup and via **Configure**): only then the kWh per
   quarter sensors are created, as diagnostic sensors without long term statistics.
-- A release now includes `electricity_flow.zip` for HACS.
+- Repair issues under **Settings → System → Repairs** when a sensor is selected
+  for more than one role, a meter or price is unavailable for over an hour, a meter
+  or price has an unsupported unit, or a price is in another currency than Home
+  Assistant. They clear by themselves once fixed.
+- Release workflow: a version tag creates the GitHub release, with
+  `electricity_flow.zip` for HACS.
 
 ### Changed
 - Every price is set on the device that is the source of the flow (grid, solar set
@@ -114,16 +118,10 @@ set them again on the devices.
 - No more warnings about deprecated `via_device` and `async_get_device`.
 - Works with the schema types of the newest Home Assistant.
 
-## 0.8.0 - 2026-11-22
-
-### Added
-- Repair issues under **Settings → System → Repairs** when a sensor is selected
-  for more than one role, a meter or price is unavailable for over an hour, a meter
-  or price has an unsupported unit, or a price is in another currency than Home
-  Assistant. They clear by themselves once fixed.
-- Release workflow: a version tag creates the GitHub release.
-
 ## 0.7.0 - 2026-11-21
+
+First version released in this repository (moved from Tazzios/Home-Assistant), with a
+HACS layout and MIT license.
 
 ### Fixed
 - Implausible meter jumps (more than 10 kWh per update) are ignored, so a meter that
@@ -139,14 +137,8 @@ set them again on the devices.
 - Minimum Home Assistant version 2025.3.0.
 
 ### Added
-- Checks on GitHub: hassfest, HACS validation, ruff, pytest and mypy.
-
-## 0.6.0 - 2026-11-21
-
-First version in this repository (moved from Tazzios/Home-Assistant), with a HACS
-layout and MIT license.
-
 - Energy flows per quarter between solar, battery, grid and home, without utility
   meters or template sensors.
 - Cost sensors per flow for today and this month, with a price entity or a template
   per flow.
+- Checks on GitHub: hassfest, HACS validation, ruff, pytest and mypy.
