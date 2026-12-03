@@ -4,32 +4,18 @@ All notable changes per version. A version that is not released yet has "unrelea
 instead of a date; the release workflow fills in the date. Test versions are not listed:
 their changes are in the section of the next release.
 
-## 0.14.0 - 2026-12-03
+## 0.14.0 - unreleased
 
 ### Added
-- **Warning when the meters differ from the energy dashboard**: a repair issue lists the
-  kWh meters of grid import and export, solar, battery charge and discharge that are only
-  in the energy dashboard or only in Electricity Flow. It is checked at start-up and when
-  the dashboard changes, and it goes away by itself when they match (prices are not
-  compared).
-- **Energy dashboard, all at once**: **Add device → Copy everything from the energy
-  dashboard** adds the grid, all solar sets and all batteries of the dashboard in one go
-  (grid only if it is not added yet; it only shows when there is something to add). The
-  individual devices of the dashboard are added too, as devices with their own meter and
-  their name from the dashboard. They are all switched on in the form; switch one off to
-  skip it. The devices are not part of the warning about differing meters.
 - **Energy dashboard**: a new grid, solar set or battery starts filled in with the meters
-  of the Home Assistant energy dashboard (a solar set or battery gets the first source
-  that no other device uses). The grid import price (entity or fixed price) is taken for
-  grid to home and grid to battery, the return price for solar to grid and battery to
-  grid. It is a one-time copy and everything can be changed. Without a dashboard the form
-  stays empty. When changing a grid, solar set or battery, tick **Copy from the energy
-  dashboard** to fill the form in again.
+  and prices of the Home Assistant energy dashboard. **Add device → Copy everything from
+  the energy dashboard** adds all of them at once, with the devices of the dashboard
+  (each can be switched off). When changing a device, tick **Copy from the energy
+  dashboard** to fill it in again.
+- A repair issue warns when the kWh meters differ from those of the energy dashboard.
 
 ### Changed
-- Heat pump modes (cooling, heating, standby) are only created once they occur. Without a
-  climate or mode sensor only 'other' exists; standby only with a standby power or once
-  seen.
+- Heat pump modes (cooling, heating, standby) are only created once they occur.
 
 ## 0.13.1 - 2026-11-30
 
