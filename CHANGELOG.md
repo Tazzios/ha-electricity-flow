@@ -16,10 +16,9 @@ their changes are in the section of the next release.
 ## 0.13.1 - 2026-11-30
 
 ### Added
-- **Devices**: add a device with its own energy meter.
+- **Devices**: add a device with its own energy meter, optionally with modes.
 - **Rest of house**: the part of the house that no device measures.
 - **Heat pump**: a device divided over cooling, heating, other and stand-by.
-- **Modes of a device**: optional mode sensor and stand-by power.
 - Optional kWh sensors per day and month for every device.
 - Repair issue when a device measures more than the house uses.
 
