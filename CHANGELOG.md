@@ -3,6 +3,27 @@
 All notable changes per version. Versions without a release were test versions on the
 way to the next release.
 
+## 0.14.0 - 2026-12-03
+
+Includes 0.13.2.
+
+### Added
+- **Warning when the meters differ from the energy dashboard**: a repair issue lists the
+  kWh meters of grid import and export, solar, battery charge and discharge that are only
+  in the energy dashboard or only in Electricity Flow. It is checked at start-up and when
+  the dashboard changes, and it goes away by itself when they match (prices are not
+  compared).
+- **Energy dashboard, all at once**: **Add device → Copy everything from the energy
+  dashboard** adds the grid, all solar sets and all batteries of the dashboard in one go
+  (grid only if it is not added yet; it only shows when there is something to add).
+- **Energy dashboard**: a new grid, solar set or battery starts filled in with the meters
+  of the Home Assistant energy dashboard (a solar set or battery gets the first source
+  that no other device uses). The grid import price (entity or fixed price) is taken for
+  grid to home and grid to battery, the return price for solar to grid and battery to
+  grid. It is a one-time copy and everything can be changed. Without a dashboard the form
+  stays empty. When changing a grid, solar set or battery, tick **Copy from the energy
+  dashboard** to fill the form in again.
+
 ## 0.13.2 - 2026-12-02
 
 ### Changed

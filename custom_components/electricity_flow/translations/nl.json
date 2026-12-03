@@ -317,6 +317,10 @@
     "consumer_too_high": {
       "title": "Meter van {name} meet meer dan het huis verbruikt",
       "description": "Gisteren mat de meter van het apparaat {name} {percent}% meer dan er in het verbruik van het huis paste. Dat deel wordt niet meegeteld voor {name}, en Overig huis is in die minuten 0.\n\nControleer of de meter een apparaat in huis meet (achter de netmeter), of hij niet ook voor het net, een zonneset of een accu is gekozen, en of hij vaak genoeg bijwerkt. Kies voor een meter die traag bijwerkt bij **Maximale spreiding** ongeveer de tijd tussen twee updates, via de verbruiker in **Instellingen → Apparaten en diensten → Electricity Flow**. Deze melding verdwijnt na een dag zonder dit probleem."
+    },
+    "dashboard_mismatch": {
+      "title": "Meters verschillen van het Energiedashboard",
+      "description": "De kWh-meters van het net, de zonnesets en de accu's in Electricity Flow zijn niet dezelfde als in het Energiedashboard van Home Assistant:\n\n{differences}\n\nWijzig de apparaten via **Instellingen → Apparaten en diensten → Electricity Flow** (bij het wijzigen van een apparaat kun je **Overnemen van Energiedashboard** aanvinken), of wijzig het Energiedashboard. Prijzen worden niet vergeleken. Deze melding verdwijnt vanzelf als de meters overeenkomen; je kunt hem ook negeren."
     }
   },
   "config_subentries": {
@@ -349,6 +353,7 @@
           "title": "Apparaat toevoegen",
           "description": "Wat wil je toevoegen?",
           "menu_options": {
+            "dashboard": "Alles overnemen van Energiedashboard",
             "grid": "Netaansluiting",
             "solar": "Zonnepanelenset",
             "battery": "Accu",
@@ -438,7 +443,8 @@
             "price_template_grid_to_home": "via template (optioneel)",
             "price_grid_to_battery": "Prijs – Net naar batterij",
             "price_template_grid_to_battery": "via template (optioneel)",
-            "energy_sensors": "kWh-sensoren per dag en maand"
+            "energy_sensors": "kWh-sensoren per dag en maand",
+            "use_energy_dashboard": "Overnemen van Energiedashboard"
           },
           "data_description": {
             "grid_import_sensor": "Oplopende energiesensor van de stroom die je van het net haalt.",
@@ -447,7 +453,8 @@
             "price_template_grid_to_home": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
             "price_grid_to_battery": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
             "price_template_grid_to_battery": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
-            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand van elke stroom van dit apparaat."
+            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand van elke stroom van dit apparaat.",
+            "use_energy_dashboard": "Vul dit formulier bij opslaan opnieuw met de meters en prijzen van het Energiedashboard van Home Assistant. Je eigen wijzigingen in het formulier worden vervangen."
           }
         },
         "reconfigure_solar": {
@@ -460,7 +467,8 @@
             "price_template_solar_to_grid": "via template (optioneel)",
             "price_solar_to_battery": "Prijs – Zon naar batterij",
             "price_template_solar_to_battery": "via template (optioneel)",
-            "energy_sensors": "kWh-sensoren per dag en maand"
+            "energy_sensors": "kWh-sensoren per dag en maand",
+            "use_energy_dashboard": "Overnemen van Energiedashboard"
           },
           "data_description": {
             "name": "Bijvoorbeeld \"Dak oost\". Wordt gebruikt in de naam van het apparaat en de sensoren.",
@@ -471,7 +479,8 @@
             "price_template_solar_to_grid": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
             "price_solar_to_battery": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
             "price_template_solar_to_battery": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
-            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand van elke stroom van dit apparaat."
+            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand van elke stroom van dit apparaat.",
+            "use_energy_dashboard": "Vul dit formulier bij opslaan opnieuw met de meters en prijzen van het Energiedashboard van Home Assistant. Je eigen wijzigingen in het formulier worden vervangen."
           },
           "description": "Kies de energiemeter van de omvormer van deze zonneset en optioneel een prijs per stroom uit de set. De set krijgt een eigen apparaat; per kwartier krijgt hij zijn deel van de zonnestromen, naar zijn aandeel in de opbrengst.",
           "title": "Zonnepanelenset wijzigen"
@@ -487,7 +496,8 @@
             "price_template_battery_to_home": "via template (optioneel)",
             "price_battery_to_grid": "Prijs – Batterij naar net",
             "price_template_battery_to_grid": "via template (optioneel)",
-            "energy_sensors": "kWh-sensoren per dag en maand"
+            "energy_sensors": "kWh-sensoren per dag en maand",
+            "use_energy_dashboard": "Overnemen van Energiedashboard"
           },
           "data_description": {
             "name": "Bijvoorbeeld \"Thuisaccu\". Wordt gebruikt in de naam van het apparaat en de sensoren.",
@@ -497,7 +507,8 @@
             "price_template_battery_to_home": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
             "price_battery_to_grid": "Sensor of nummer met de prijs per kWh (€/kWh, €/MWh en cent/kWh worden omgerekend). Laat leeg voor geen kostensensoren voor deze stroom.",
             "price_template_battery_to_grid": "Optioneel, in plaats van een prijs-entiteit. Handig om bijvoorbeeld opslag of energiebelasting op te tellen. De template moet een getal geven in € per kWh.",
-            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand van elke stroom van dit apparaat."
+            "energy_sensors": "Maak ook sensoren met de kWh van vandaag en deze maand van elke stroom van dit apparaat.",
+            "use_energy_dashboard": "Vul dit formulier bij opslaan opnieuw met de meters en prijzen van het Energiedashboard van Home Assistant. Je eigen wijzigingen in het formulier worden vervangen."
           }
         },
         "consumer": {
@@ -625,6 +636,10 @@
           "data_description": {
             "forget_modes": "Optioneel. De aangevinkte standen en hun sensoren worden bij opslaan verwijderd. Een stand die terugkomt, wordt opnieuw gemaakt. Niets aangevinkt: alles blijft."
           }
+        },
+        "dashboard": {
+          "title": "Alles toevoegen van het Energiedashboard",
+          "description": "Deze apparaten worden toegevoegd met de meters en prijzen van het Energiedashboard:\n\n{devices}\n\nJe kunt ze daarna elk nog wijzigen."
         }
       }
     }

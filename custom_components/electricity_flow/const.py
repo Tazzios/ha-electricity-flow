@@ -112,3 +112,7 @@ CONF_CLIMATE_ENTITIES: Final = "climate_entities"
 CONF_MODE_SENSOR: Final = "mode_sensor"
 # Form field of a device: modes that are removed when it is saved
 CONF_FORGET_MODES: Final = "forget_modes"
+
+# Form field of the grid, solar and battery: copy the meters and prices (again) from
+# the energy dashboard of Home Assistant
+CONF_USE_ENERGY_DASHBOARD: Final = "use_energy_dashboard"

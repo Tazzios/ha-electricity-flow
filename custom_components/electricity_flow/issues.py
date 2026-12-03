@@ -14,6 +14,8 @@ Issues:
   longer than UNUSABLE_GRACE (the last valid price is used meanwhile).
 - price_invalid_unit: a price entity is not a price per kWh/MWh/Wh.
 - price_currency: a price entity is in another currency than Home Assistant.
+- dashboard_mismatch: the kWh meters of the grid, solar sets and batteries differ from
+  those of the Home Assistant energy dashboard.
 - consumer_too_high: the meter of a consumer measured clearly more than the
   house used during a whole day (checked at midnight).
 """
@@ -39,6 +41,7 @@ ISSUE_PRICE_UNAVAILABLE = "price_unavailable"
 ISSUE_PRICE_INVALID_UNIT = "price_invalid_unit"
 ISSUE_PRICE_CURRENCY = "price_currency"
 ISSUE_CONSUMER_TOO_HIGH = "consumer_too_high"
+ISSUE_DASHBOARD_MISMATCH = "dashboard_mismatch"
 
 TEMPLATE_PREFIX = "template:"
 # Longest piece of a template shown in an issue
@@ -157,6 +160,16 @@ class IssueTracker:
             consumer_id,
             percent is not None,
             {"name": name, "percent": str(percent)},
+        )
+
+    @callback
+    def dashboard_mismatch(self, differences: list[str]) -> None:
+        """Report where the energy dashboard meters differ from ours (empty list: fine)."""
+        self._set(
+            ISSUE_DASHBOARD_MISMATCH,
+            "meters",
+            bool(differences),
+            {"differences": "\n".join(f"- {line}" for line in differences)},
         )
 
     @callback

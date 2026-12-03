@@ -19,6 +19,7 @@ from .const import (
     CONF_PRICE_PREFIX,
     CONF_SOLAR_SENSORS,
 )
+from .energy_dashboard import async_dashboard_differences, async_listen_dashboard
 from .engine import ElectricityFlowEngine, create_store
 from .issues import async_delete_all_issues
 from .units import (
@@ -51,6 +52,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ElectricityFlowConfigEnt
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+
+    # Warn when the kWh meters differ from the energy dashboard (now and when it changes)
+    async def _check_dashboard() -> None:
+        devices = [sub.data for sub in entry.subentries.values()]
+        engine.issues.dashboard_mismatch(await async_dashboard_differences(hass, devices))
+
+    entry.async_on_unload(async_listen_dashboard(hass, _check_dashboard))
+    entry.async_create_background_task(hass, _check_dashboard(), "electricity_flow_dashboard")
     return True
 
 
