@@ -31,6 +31,13 @@ Setting up the integration only asks whether you want the diagnostic sensors (ch
 later via **Configure**). It then creates the **House** device by itself. Add the rest of
 your installation one device at a time with **Add device** on the integration page:
 
+Grid, solar set and battery start filled in with the meters and prices of the Home
+Assistant energy dashboard, when it has them (a one-time copy, you can change everything).
+**Add device → Copy everything from the energy dashboard** adds the grid, all solar sets
+and all batteries at once, and the individual devices of the dashboard (you can switch
+off the ones you do not want). Electricity Flow also warns (Settings → System → Repairs) when its kWh meters differ
+from those of the energy dashboard. When changing one of them, tick **Copy from the energy dashboard** to fill it in again.
+
 - **Grid connection**: the grid import and export meter (only one grid), and optionally
   the prices of grid to home and grid to battery.
 - **Solar set**: a name, the energy meter of the set and optionally the prices of solar
@@ -116,11 +123,12 @@ mypy
 
 GitHub Actions run the same checks plus hassfest and the HACS validation.
 
-To release: raise `version` in `manifest.json`, add a section `## <version> - <date>`
-to `CHANGELOG.md` and merge to main. Then start **Actions → Release → Run workflow**:
-it creates the tag `v<version>` and the GitHub release, with that section as release
-note and `electricity_flow.zip`, the file HACS installs. Without a changelog section
-or for a version that already has a tag the release stops with an error.
+To release: raise `version` in `manifest.json`, add a section `## <version> - unreleased`
+to `CHANGELOG.md` (with the changes of any test versions since the last release folded
+in) and merge to main. Then start **Actions → Release → Run workflow**: it puts the date
+in place of "unreleased", creates the tag `v<version>` and the GitHub release, with that
+section as release note and `electricity_flow.zip`, the file HACS installs. Without a
+changelog section or for a version that already has a tag the release stops with an error.
 
 ## License
 

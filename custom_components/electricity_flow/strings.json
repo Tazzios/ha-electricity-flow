@@ -317,6 +317,10 @@
     "consumer_too_high": {
       "title": "Meter of {name} measures more than the house uses",
       "description": "Yesterday the meter of the device {name} measured {percent}% more than fitted in the consumption of the house. That part is not counted for {name}, and the rest of the house is 0 in those minutes.\n\nCheck that the meter measures a device in the house (behind the grid meter), that it is not also used for the grid, a solar set or a battery, and that it updates often enough. For a meter that updates slowly, set **Maximum spread** to about the time between two updates, via the consumer in **Settings → Devices & services → Electricity Flow**. This issue disappears after a day without this problem."
+    },
+    "dashboard_mismatch": {
+      "title": "Meters differ from the energy dashboard",
+      "description": "The kWh meters of the grid, solar sets and batteries in Electricity Flow are not the same as in the Home Assistant energy dashboard:\n\n{differences}\n\nChange the devices via **Settings → Devices & services → Electricity Flow** (when changing a device you can tick **Copy from the energy dashboard**), or change the energy dashboard. Prices are not compared. This message disappears by itself when the meters match; you can also ignore it."
     }
   },
   "config_subentries": {
@@ -329,7 +333,8 @@
       "abort": {
         "reconfigure_successful": "The device has been changed.",
         "grid_already_added": "The grid has already been added. Change it with the menu of the grid device.",
-        "house_nothing_to_change": "The House has no settings. The costs of the House come from the prices on the Grid, your solar sets and batteries. Add a device or heat pump for something in the house with its own meter."
+        "house_nothing_to_change": "The House has no settings. The costs of the House come from the prices on the Grid, your solar sets and batteries. Add a device or heat pump for something in the house with its own meter.",
+        "nothing_to_add": "Nothing to add: every device is switched off."
       },
       "error": {
         "name_required": "Enter a name.",
@@ -349,6 +354,7 @@
           "title": "Add device",
           "description": "What do you want to add?",
           "menu_options": {
+            "dashboard": "Copy everything from the energy dashboard",
             "grid": "Grid connection",
             "solar": "Solar set",
             "battery": "Battery",
@@ -438,7 +444,8 @@
             "price_template_grid_to_home": "via template (optional)",
             "price_grid_to_battery": "Price – Grid to battery",
             "price_template_grid_to_battery": "via template (optional)",
-            "energy_sensors": "kWh sensors per day and month"
+            "energy_sensors": "kWh sensors per day and month",
+            "use_energy_dashboard": "Copy from the energy dashboard"
           },
           "data_description": {
             "grid_import_sensor": "Increasing energy sensor of the energy you take from the grid.",
@@ -447,7 +454,8 @@
             "price_template_grid_to_home": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
             "price_grid_to_battery": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
             "price_template_grid_to_battery": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
-            "energy_sensors": "Also make sensors with the kWh of today and this month of every flow of this device."
+            "energy_sensors": "Also make sensors with the kWh of today and this month of every flow of this device.",
+            "use_energy_dashboard": "Fill this form again with the meters and prices of the Home Assistant energy dashboard when you save. Your own changes in the form are replaced."
           }
         },
         "reconfigure_solar": {
@@ -460,7 +468,8 @@
             "price_template_solar_to_grid": "via template (optional)",
             "price_solar_to_battery": "Price – Solar to battery",
             "price_template_solar_to_battery": "via template (optional)",
-            "energy_sensors": "kWh sensors per day and month"
+            "energy_sensors": "kWh sensors per day and month",
+            "use_energy_dashboard": "Copy from the energy dashboard"
           },
           "data_description": {
             "name": "For example \"Roof east\". Used in the device and sensor names.",
@@ -471,7 +480,8 @@
             "price_template_solar_to_grid": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
             "price_solar_to_battery": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
             "price_template_solar_to_battery": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
-            "energy_sensors": "Also make sensors with the kWh of today and this month of every flow of this device."
+            "energy_sensors": "Also make sensors with the kWh of today and this month of every flow of this device.",
+            "use_energy_dashboard": "Fill this form again with the meters and prices of the Home Assistant energy dashboard when you save. Your own changes in the form are replaced."
           },
           "description": "Select the energy meter of the inverter of this solar set and optionally a price per flow from it. The set gets its own device; per quarter it gets its share of the solar flows, based on its share of the production.",
           "title": "Change solar set"
@@ -487,7 +497,8 @@
             "price_template_battery_to_home": "via template (optional)",
             "price_battery_to_grid": "Price – Battery to grid",
             "price_template_battery_to_grid": "via template (optional)",
-            "energy_sensors": "kWh sensors per day and month"
+            "energy_sensors": "kWh sensors per day and month",
+            "use_energy_dashboard": "Copy from the energy dashboard"
           },
           "data_description": {
             "name": "For example \"Home battery\". Used in the device and sensor names.",
@@ -497,7 +508,8 @@
             "price_template_battery_to_home": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
             "price_battery_to_grid": "Sensor or number with the price per kWh (EUR/kWh, EUR/MWh and ct/kWh are converted). Leave empty for no cost sensors for this flow.",
             "price_template_battery_to_grid": "Optional, instead of a price entity. Useful to add for example a surcharge or energy tax. The template must return a number in currency per kWh.",
-            "energy_sensors": "Also make sensors with the kWh of today and this month of every flow of this device."
+            "energy_sensors": "Also make sensors with the kWh of today and this month of every flow of this device.",
+            "use_energy_dashboard": "Fill this form again with the meters and prices of the Home Assistant energy dashboard when you save. Your own changes in the form are replaced."
           }
         },
         "consumer": {
@@ -624,6 +636,16 @@
           },
           "data_description": {
             "forget_modes": "Optional. The selected modes and their sensors are removed on save. A mode that comes back is made again. Nothing selected: everything stays."
+          }
+        },
+        "dashboard": {
+          "title": "Add everything from the energy dashboard",
+          "description": "These devices are added with the meters and prices of the energy dashboard:\n\n{devices}\n\nYou can change each of them afterwards.",
+          "data": {
+            "devices": "Devices to add"
+          },
+          "data_description": {
+            "devices": "Devices from the energy dashboard. All are on; switch one off to skip it."
           }
         }
       }

@@ -1,6 +1,7 @@
 {
   "domain": "electricity_flow",
   "name": "Electricity Flow",
+  "after_dependencies": ["energy"],
   "codeowners": ["@Tazzios"],
   "config_flow": true,
   "dependencies": [],
@@ -10,5 +11,5 @@
   "issue_tracker": "https://github.com/Tazzios/ha-electricity-flow/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.13.1"
+  "version": "0.14.0"
 }

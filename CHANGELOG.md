@@ -1,7 +1,35 @@
 # Changelog
 
-All notable changes per version. Versions without a release were test versions on the
-way to the next release.
+All notable changes per version. A version that is not released yet has "unreleased"
+instead of a date; the release workflow fills in the date. Test versions are not listed:
+their changes are in the section of the next release.
+
+## 0.14.0 - unreleased
+
+### Added
+- **Warning when the meters differ from the energy dashboard**: a repair issue lists the
+  kWh meters of grid import and export, solar, battery charge and discharge that are only
+  in the energy dashboard or only in Electricity Flow. It is checked at start-up and when
+  the dashboard changes, and it goes away by itself when they match (prices are not
+  compared).
+- **Energy dashboard, all at once**: **Add device → Copy everything from the energy
+  dashboard** adds the grid, all solar sets and all batteries of the dashboard in one go
+  (grid only if it is not added yet; it only shows when there is something to add). The
+  individual devices of the dashboard are added too, as devices with their own meter and
+  their name from the dashboard. They are all switched on in the form; switch one off to
+  skip it. The devices are not part of the warning about differing meters.
+- **Energy dashboard**: a new grid, solar set or battery starts filled in with the meters
+  of the Home Assistant energy dashboard (a solar set or battery gets the first source
+  that no other device uses). The grid import price (entity or fixed price) is taken for
+  grid to home and grid to battery, the return price for solar to grid and battery to
+  grid. It is a one-time copy and everything can be changed. Without a dashboard the form
+  stays empty. When changing a grid, solar set or battery, tick **Copy from the energy
+  dashboard** to fill the form in again.
+
+### Changed
+- Heat pump modes (cooling, heating, standby) are only created once they occur. Without a
+  climate or mode sensor only 'other' exists; standby only with a standby power or once
+  seen.
 
 ## 0.13.1 - 2026-11-30
 
@@ -66,7 +94,12 @@ set them again on the devices.
   - Grid: what it delivered minus the energy fed back, at its price. It can go down.
 - Option **Diagnostic sensors** (at setup and via **Configure**): only then the kWh per
   quarter sensors are created, as diagnostic sensors without long term statistics.
-- A release now includes `electricity_flow.zip` for HACS.
+- Repair issues under **Settings → System → Repairs** when a sensor is selected
+  for more than one role, a meter or price is unavailable for over an hour, a meter
+  or price has an unsupported unit, or a price is in another currency than Home
+  Assistant. They clear by themselves once fixed.
+- Release workflow: a version tag creates the GitHub release, with
+  `electricity_flow.zip` for HACS.
 
 ### Changed
 - Every price is set on the device that is the source of the flow (grid, solar set
@@ -88,16 +121,10 @@ set them again on the devices.
 - No more warnings about deprecated `via_device` and `async_get_device`.
 - Works with the schema types of the newest Home Assistant.
 
-## 0.8.0 - 2026-11-22
-
-### Added
-- Repair issues under **Settings → System → Repairs** when a sensor is selected
-  for more than one role, a meter or price is unavailable for over an hour, a meter
-  or price has an unsupported unit, or a price is in another currency than Home
-  Assistant. They clear by themselves once fixed.
-- Release workflow: a version tag creates the GitHub release.
-
 ## 0.7.0 - 2026-11-21
+
+First version released in this repository (moved from Tazzios/Home-Assistant), with a
+HACS layout and MIT license.
 
 ### Fixed
 - Implausible meter jumps (more than 10 kWh per update) are ignored, so a meter that
@@ -113,14 +140,8 @@ set them again on the devices.
 - Minimum Home Assistant version 2025.3.0.
 
 ### Added
-- Checks on GitHub: hassfest, HACS validation, ruff, pytest and mypy.
-
-## 0.6.0 - 2026-11-21
-
-First version in this repository (moved from Tazzios/Home-Assistant), with a HACS
-layout and MIT license.
-
 - Energy flows per quarter between solar, battery, grid and home, without utility
   meters or template sensors.
 - Cost sensors per flow for today and this month, with a price entity or a template
   per flow.
+- Checks on GitHub: hassfest, HACS validation, ruff, pytest and mypy.

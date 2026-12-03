@@ -12,6 +12,7 @@ price entity or a template (currency per kWh).
 
 from __future__ import annotations
 
+from types import MappingProxyType
 from typing import Any
 
 import voluptuous as vol
@@ -21,6 +22,7 @@ from homeassistant.config_entries import (
     ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigSubentry,
     ConfigSubentryFlow,
     OptionsFlow,
     SubentryFlowResult,
@@ -36,6 +38,8 @@ from .const import (
     CONF_BATTERY_CHARGE_SENSORS,
     CONF_BATTERY_DISCHARGE_SENSORS,
     CONF_CLIMATE_ENTITIES,
+    CONF_CONSUMER_SENSORS,
+    CONF_DASHBOARD_DEVICES,
     CONF_DIAGNOSTIC_SENSORS,
     CONF_ENERGY_SENSORS,
     CONF_FORGET_MODES,
@@ -45,6 +49,7 @@ from .const import (
     CONF_MODE_ENTITIES,
     CONF_MODE_SENSOR,
     CONF_STANDBY_POWER,
+    CONF_USE_ENERGY_DASHBOARD,
     DEFAULT_SPREAD_MINUTES,
     DOMAIN,
     MAX_SPREAD_MINUTES_LIMIT,
@@ -52,6 +57,11 @@ from .const import (
     price_template_option,
 )
 from .cost import price_factor
+from .energy_dashboard import (
+    async_dashboard_consumers,
+    async_dashboard_defaults,
+    async_dashboard_devices,
+)
 from .engine import UNIT_TO_KWH
 from .units import (
     CONF_KIND,
@@ -267,7 +277,30 @@ CONF_NAME = "name"
 GRID_TITLES = {"nl": "Net", "de": "Netz"}
 
 
-def _device_schema(hass: HomeAssistant, kind: str, defaults: dict[str, Any]) -> Any:
+def _dashboard_schema(consumers: list[str]) -> Any:
+    """The devices of the dashboard to add: all on, switch off to skip one."""
+    if not consumers:
+        return vol.Schema({})
+    options = [selector.SelectOptionDict(value=title, label=title) for title in consumers]
+    return vol.Schema(
+        {
+            vol.Required(CONF_DASHBOARD_DEVICES, default=consumers): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=options,
+                    multiple=True,
+                    mode=selector.SelectSelectorMode.LIST,
+                )
+            )
+        }
+    )
+
+
+DASHBOARD_KINDS = (KIND_GRID, KIND_SOLAR, KIND_BATTERY)
+
+
+def _device_schema(
+    hass: HomeAssistant, kind: str, defaults: dict[str, Any], offer_dashboard: bool = False
+) -> Any:
     """Name (not for the grid), meters and the prices of the flows from this device."""
     fields: dict[Any, Any] = {}
     if kind == KIND_GRID:
@@ -298,6 +331,9 @@ def _device_schema(hass: HomeAssistant, kind: str, defaults: dict[str, Any]) -> 
         vol.Required(CONF_ENERGY_SENSORS, default=bool(defaults.get(CONF_ENERGY_SENSORS, False)))
     ] = selector.BooleanSelector()
     fields.update(_price_fields(hass, KIND_PRICED_FLOWS[kind], defaults))
+    if offer_dashboard:
+        # Tick and save: the form comes back filled in from the energy dashboard
+        fields[vol.Optional(CONF_USE_ENERGY_DASHBOARD, default=False)] = selector.BooleanSelector()
     return vol.Schema(fields)
 
 
@@ -404,7 +440,104 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
         options = [KIND_SOLAR, KIND_BATTERY, KIND_CONSUMER, KIND_HEAT_PUMP]
         if grid_subentry(self._get_entry()) is None:
             options.insert(0, KIND_GRID)
+        if await self._dashboard_devices():
+            options.insert(0, "dashboard")
         return self.async_show_menu(step_id="user", menu_options=options)
+
+    async def _dashboard_devices(self) -> list[tuple[str, str, dict[str, Any]]]:
+        """The devices of the energy dashboard that are not added yet: (kind, title, data)."""
+        entry = self._get_entry()
+        found = await async_dashboard_devices(
+            self.hass, self._meters_in_use(), grid_subentry(entry) is None
+        )
+        language = self.hass.config.language
+        names = {
+            KIND_SOLAR: {"nl": "Zon", "de": "Solar"}.get(language, "Solar"),
+            KIND_BATTERY: {"nl": "Accu", "de": "Batterie"}.get(language, "Battery"),
+        }
+        taken = {sub.title.casefold() for sub in entry.subentries.values()}
+        counts = {kind: sum(1 for k, _ in found if k == kind) for kind in names}
+        devices: list[tuple[str, str, dict[str, Any]]] = []
+        seen = dict.fromkeys(names, 0)
+        for kind, fields in found:
+            if kind == KIND_GRID:
+                title = GRID_TITLES.get(language, "Grid")
+                data: dict[str, Any] = dict(fields)
+            else:
+                seen[kind] += 1
+                # "Solar", or "Solar 1", "Solar 2" ...; never a name that is taken
+                number = seen[kind] if counts[kind] > 1 or names[kind].casefold() in taken else 0
+                title = f"{names[kind]} {number}" if number else names[kind]
+                while title.casefold() in taken:
+                    number += 1
+                    title = f"{names[kind]} {number}"
+                taken.add(title.casefold())
+                data = {
+                    key: [value] if isinstance(value, str) and key in KIND_METERS[kind] else value
+                    for key, value in fields.items()
+                }
+            devices.append((kind, title, {CONF_KIND: kind, **data, CONF_ENERGY_SENSORS: False}))
+        # The individual devices of the dashboard (not the meters used above)
+        used = self._meters_in_use()
+        for _, _, data in devices:
+            for key in KIND_METERS.get(data[CONF_KIND], ()):
+                value = data.get(key) or []
+                used.update([value] if isinstance(value, str) else value)
+        for meter, name in await async_dashboard_consumers(self.hass, used):
+            title, number = name, 1
+            while title.casefold() in taken:
+                number += 1
+                title = f"{name} {number}"
+            taken.add(title.casefold())
+            devices.append(
+                (
+                    KIND_CONSUMER,
+                    title,
+                    {
+                        CONF_KIND: KIND_CONSUMER,
+                        CONF_CONSUMER_SENSORS: [meter],
+                        CONF_MAX_SPREAD_MINUTES: DEFAULT_SPREAD_MINUTES,
+                        CONF_ENERGY_SENSORS: False,
+                    },
+                )
+            )
+        return devices
+
+    async def async_step_dashboard(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Add the grid, all solar sets and all batteries of the energy dashboard at once."""
+        devices = await self._dashboard_devices()
+        if not devices:
+            return await self.async_step_user()
+        consumers = [title for kind, title, _ in devices if kind == KIND_CONSUMER]
+        if user_input is None:
+            return self.async_show_form(
+                step_id="dashboard",
+                data_schema=_dashboard_schema(consumers),
+                description_placeholders={
+                    "devices": "\n".join(f"- {title}" for _, title, _ in devices)
+                },
+            )
+        # Devices that are switched off in the form are not added
+        chosen = set(user_input.get(CONF_DASHBOARD_DEVICES, consumers))
+        devices = [d for d in devices if d[0] != KIND_CONSUMER or d[1] in chosen]
+        if not devices:
+            return self.async_abort(reason="nothing_to_add")
+        entry = self._get_entry()
+        # The last device is the result of this flow, the others are added directly
+        for _, title, data in devices[:-1]:
+            self.hass.config_entries.async_add_subentry(
+                entry,
+                ConfigSubentry(
+                    data=MappingProxyType(data),
+                    subentry_type=SUBENTRY_TYPE,
+                    title=title,
+                    unique_id=None,
+                ),
+            )
+        _, title, data = devices[-1]
+        return self.async_create_entry(title=title, data=data)
 
     async def async_step_grid(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Add the grid connection."""
@@ -608,10 +741,23 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
     def _reconfiguring(self) -> bool:
         return self.source == "reconfigure"
 
-    def _validate(self, kind: str, values: dict[str, Any]) -> dict[str, str]:
+    def _others(self) -> list[Any]:
+        """The other devices (not the one that is being changed)."""
         entry = self._get_entry()
         own_id = self._get_reconfigure_subentry().subentry_id if self._reconfiguring else None
-        others = [sub for sub in entry.subentries.values() if sub.subentry_id != own_id]
+        return [sub for sub in entry.subentries.values() if sub.subentry_id != own_id]
+
+    def _meters_in_use(self) -> set[str]:
+        """The meters of the other devices."""
+        in_use: set[str] = set()
+        for sub in self._others():
+            for key in KIND_METERS.get(sub.data.get(CONF_KIND, ""), ()):
+                value = sub.data.get(key) or []
+                in_use.update([value] if isinstance(value, str) else value)
+        return in_use
+
+    def _validate(self, kind: str, values: dict[str, Any]) -> dict[str, str]:
+        others = self._others()
         errors: dict[str, str] = {}
         meter_keys = KIND_METERS[kind]
 
@@ -631,11 +777,7 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
                 errors[CONF_BATTERY_DISCHARGE_SENSORS] = "same_battery_meter"
 
         # A meter belongs to one device only, otherwise it is counted twice
-        in_use: set[str] = set()
-        for sub in others:
-            for key in KIND_METERS.get(sub.data.get(CONF_KIND, ""), ()):
-                value = sub.data.get(key) or []
-                in_use.update([value] if isinstance(value, str) else value)
+        in_use = self._meters_in_use()
         for key in meter_keys:
             value = values[key]
             if any(meter in in_use for meter in ([value] if isinstance(value, str) else value)):
@@ -653,6 +795,12 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
         defaults: dict[str, Any] | None = None,
     ) -> SubentryFlowResult:
         errors: dict[str, str] = {}
+        dashboard: dict[str, Any] = {}
+        if kind in DASHBOARD_KINDS:
+            dashboard = await async_dashboard_defaults(self.hass, kind, self._meters_in_use())
+        if user_input is None and dashboard and not self._reconfiguring:
+            # A new device: start from the energy dashboard (one time, all can be changed)
+            defaults = dashboard
         if user_input is not None:
             flat = user_input
             values: dict[str, Any]
@@ -677,6 +825,15 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
                 **_validate_prices(self.hass, KIND_PRICED_FLOWS[kind], prices),
             }
             values.update(prices)
+            if flat.get(CONF_USE_ENERGY_DASHBOARD) and dashboard:
+                # Fill the form again from the energy dashboard
+                values = {**values, **dashboard}
+                errors = {}
+                defaults = values
+                return self.async_show_form(
+                    step_id=step_id or kind,
+                    data_schema=_device_schema(self.hass, kind, defaults, self._reconfiguring),
+                )
             if not errors:
                 if kind == KIND_GRID:
                     title = GRID_TITLES.get(self.hass.config.language, "Grid")
@@ -696,6 +853,8 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
             defaults = values
         return self.async_show_form(
             step_id=step_id or kind,
-            data_schema=_device_schema(self.hass, kind, defaults or {}),
+            data_schema=_device_schema(
+                self.hass, kind, defaults or {}, bool(dashboard) and self._reconfiguring
+            ),
             errors=errors,
         )
