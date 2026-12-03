@@ -4,7 +4,7 @@ All notable changes per version. A version that is not released yet has "unrelea
 instead of a date; the release workflow fills in the date. Test versions are not listed:
 their changes are in the section of the next release.
 
-## 0.14.0 - unreleased
+## 0.14.0 - 2026-12-03
 
 ### Added
 - **Warning when the meters differ from the energy dashboard**: a repair issue lists the
