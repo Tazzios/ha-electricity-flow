@@ -7,11 +7,8 @@ their changes are in the section of the next release.
 ## 0.14.0 - unreleased
 
 ### Added
-- **Energy dashboard**: a new grid, solar set or battery starts filled in with the meters
-  and prices of the Home Assistant energy dashboard. **Add device → Copy everything from
-  the energy dashboard** adds all of them at once, with the devices of the dashboard
-  (each can be switched off). When changing a device, tick **Copy from the energy
-  dashboard** to fill it in again.
+- **Energy dashboard**: take the grid, solar sets, batteries and devices over from the
+  Home Assistant energy dashboard, one by one or all at once.
 - A repair issue warns when the kWh meters differ from those of the energy dashboard.
 
 ### Changed
