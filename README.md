@@ -31,13 +31,6 @@ Setting up the integration only asks whether you want the diagnostic sensors (ch
 later via **Configure**). It then creates the **House** device by itself. Add the rest of
 your installation one device at a time with **Add device** on the integration page:
 
-Grid, solar set and battery start filled in with the meters and prices of the Home
-Assistant energy dashboard, when it has them (a one-time copy, you can change everything).
-**Add device → Copy everything from the energy dashboard** adds the grid, all solar sets
-and all batteries at once, and the individual devices of the dashboard (you can switch
-off the ones you do not want). Electricity Flow also warns (Settings → System → Repairs) when its kWh meters differ
-from those of the energy dashboard. When changing one of them, tick **Copy from the energy dashboard** to fill it in again.
-
 - **Grid connection**: the grid import and export meter (only one grid), and optionally
   the prices of grid to home and grid to battery.
 - **Solar set**: a name, the energy meter of the set and optionally the prices of solar
@@ -56,6 +49,13 @@ from those of the energy dashboard. When changing one of them, tick **Copy from 
   with the mode as state, and a stand-by power (a minute below it counts as stand-by).
 
 Every meter is required. Every device has the option **kWh sensors per day and month**.
+
+**Energy dashboard**: a new grid, solar set or battery starts filled in with the meters
+and prices of the Home Assistant energy dashboard (a one-time copy, everything can be
+changed). **Add device → Copy everything from the energy dashboard** adds the grid, all
+solar sets, all batteries and the devices of the dashboard at once; switch off the devices
+you do not want. When changing a grid, solar set or battery, tick **Copy from the energy
+dashboard** to fill it in again.
 
 Every price is set at the source of the flow, as a price entity or as a template.
 Only energy sensors (Wh, kWh or MWh) can be selected as meter and only prices per energy
@@ -105,7 +105,7 @@ sensors are removed again.
 
 Problems with the selected sensors (missing or unavailable for over an hour, wrong unit,
 price in another currency, one sensor selected twice, a consumer meter that measures
-more than the house) show up under
+more than the house, kWh meters that differ from the energy dashboard) show up under
 **Settings → System → Repairs** and clear by themselves once fixed.
 See the wiki for
 [all sensors](https://github.com/Tazzios/ha-electricity-flow/wiki/Sensors),
