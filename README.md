@@ -9,10 +9,13 @@ Changes per version are in the [changelog](CHANGELOG.md).
 
 ## Installation
 
-1. In the Marketplace add `https://github.com/Tazzios/ha-electricity-flow` with the
-   **Add from link** button.
-2. Install **Electricity Flow** and restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration → Electricity Flow**.
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Tazzios&repository=ha-electricity-flow&category=integration)
+
+1. Click the button above and install **Electricity Flow**.
+2. Restart Home Assistant.
+3. Add the integration:
+
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=electricity_flow)
 
 ## Configuration
 
