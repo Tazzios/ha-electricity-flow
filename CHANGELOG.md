@@ -10,6 +10,9 @@ their changes are in the section of the next release.
 - **Battery price**: the average cost per kWh of the energy in a battery. Needs a state of charge
   sensor.
 
+### Changed
+- Copy from the energy dashboard: devices are only an option to untick.
+
 ## 0.14.0 - 2026-12-03
 
 ### Added
