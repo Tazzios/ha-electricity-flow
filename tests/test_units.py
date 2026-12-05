@@ -275,6 +275,9 @@ async def test_device_totals(hass: HomeAssistant, freezer: FrozenDateTimeFactory
             "price_battery_to_home": "sensor.battery_value",
             "price_battery_to_grid": "sensor.feed_in",
         }
+    # Battery A reads its content from a state of charge sensor (% of 2 kWh)
+    data["a"] |= {"soc_sensor": "sensor.soc_a", "capacity": 2.0}
+    hass.states.async_set("sensor.soc_a", 50, {"unit_of_measurement": "%"})
     subentries = [
         ConfigSubentryData(
             subentry_type="device",
@@ -308,8 +311,15 @@ async def test_device_totals(hass: HomeAssistant, freezer: FrozenDateTimeFactory
     assert round(_val(hass, "sensor.ef_price_net_day"), 5) == 0.3
     # The house: 0.5 solar at 0.2
     assert round(_val(hass, "sensor.ef_price_house_day"), 5) == 0.1
+    # The battery got 1.5 kWh for 0.4 (0.2667 per kWh). The sensor says 50% of
+    # 2 kWh: 1.0 kWh, at the same average price
+    assert round(_val(hass, "sensor.ef_accu_a_stock_price"), 5) == 0.26667
+    assert hass.states.get("sensor.ef_accu_a_stock_price").attributes["stock_kwh"] == 1.0
+    # A battery without a state of charge sensor gets no such sensor
+    assert hass.states.get("sensor.ef_accu_b_stock_price") is None
 
     # Quarter 2: A discharges 1.0: 0.6 to the house and 0.4 exported
+    hass.states.async_set("sensor.soc_a", 0, {"unit_of_measurement": "%"})
     _meters(hass, 101, 50.4, 11, 20, 6.5, 6, 7, 7)
     await hass.async_block_till_done()
     freezer.move_to(dt_util.as_utc(_local(2026, 11, 22, 12, 30)))
@@ -320,6 +330,8 @@ async def test_device_totals(hass: HomeAssistant, freezer: FrozenDateTimeFactory
     # The grid total goes down by the export of the battery (0.4 x 0.1)
     assert round(_val(hass, "sensor.ef_price_net_day"), 5) == 0.26
     assert round(_val(hass, "sensor.ef_price_house_day"), 5) == 0.34
+    # Empty again: no price
+    assert hass.states.get("sensor.ef_accu_a_stock_price").state == "unknown"
 
 
 async def test_add_change_and_remove_device(hass: HomeAssistant) -> None:
@@ -371,7 +383,13 @@ async def test_add_change_and_remove_device(hass: HomeAssistant) -> None:
             "price_battery_to_home": "sensor.price",
         },
     )
+    assert result["step_id"] == "battery_soc"
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"soc_sensor": "sensor.soc", "capacity": 10}
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["soc_sensor"] == "sensor.soc"
+    assert result["data"]["capacity"] == 10.0
     await hass.async_block_till_done()
     assert hass.states.get("sensor.ef_thuisaccu_output_battery_home_kwh") is not None
     assert hass.states.get("sensor.ef_thuisaccu_price_battery_home_day") is not None
@@ -396,6 +414,7 @@ async def test_add_change_and_remove_device(hass: HomeAssistant) -> None:
             "battery_discharge_sensors": "sensor.a_discharge",
         },
     )
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {})
     assert result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
     assert registry.async_get(entity_id).unique_id == unique_id

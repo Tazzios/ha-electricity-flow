@@ -252,6 +252,9 @@
       "consumer_grid_to_home_energy_month": {
         "name": "Month kWh – Grid to {name}"
       },
+      "stock_price": {
+        "name": "Price of stored energy"
+      },
       "device_current_mode": {
         "name": "Mode",
         "state": {
@@ -626,6 +629,30 @@
           "data_description": {
             "mode_sensor": "Optional. An entity whose state is the mode (for example a sensor or select). Every state becomes a mode with its own sensors, so do not choose an entity with numbers or free text. Without a mode sensor everything is other, except the minutes below the stand-by power.",
             "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. 0: off."
+          }
+        },
+        "battery_soc": {
+          "title": "State of charge (optional)",
+          "description": "Tell where the content of {name} can be read. It keeps the price of the stored energy in line with the real content. Leave everything empty to follow it from the charge and discharge meters only.",
+          "data": {
+            "soc_sensor": "State of charge sensor",
+            "capacity": "Capacity"
+          },
+          "data_description": {
+            "soc_sensor": "Optional. A sensor in % (also fill in the capacity) or in kWh (the energy in the battery).",
+            "capacity": "Optional. The usable capacity in kWh, needed for a sensor in %. 0: not set."
+          }
+        },
+        "reconfigure_battery_soc": {
+          "title": "State of charge (optional)",
+          "description": "Tell where the content of {name} can be read. It keeps the price of the stored energy in line with the real content. Leave everything empty to follow it from the charge and discharge meters only.",
+          "data": {
+            "soc_sensor": "State of charge sensor",
+            "capacity": "Capacity"
+          },
+          "data_description": {
+            "soc_sensor": "Optional. A sensor in % (also fill in the capacity) or in kWh (the energy in the battery).",
+            "capacity": "Optional. The usable capacity in kWh, needed for a sensor in %. 0: not set."
           }
         },
         "reconfigure_consumer_forget": {

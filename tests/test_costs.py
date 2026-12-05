@@ -138,6 +138,9 @@ async def test_price_forms(hass: HomeAssistant) -> None:
         "price_battery_to_home": "sensor.price",
     }
     result = await _change_device(hass, entry, "battery", battery)
+    # The state of charge is on a second page
+    assert result["step_id"] == "reconfigure_battery_soc"
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], {})
     assert result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
 

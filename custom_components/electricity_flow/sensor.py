@@ -46,9 +46,10 @@ from .naming import (
     mode_cost_entity_id,
     mode_entity_id,
     mode_quarter_entity_id,
+    stock_price_entity_id,
     total_entity_id,
 )
-from .units import KIND_CONSUMER, KIND_FLOWS, KIND_HEAT_PUMP, Unit, house_subentry
+from .units import KIND_BATTERY, KIND_CONSUMER, KIND_FLOWS, KIND_HEAT_PUMP, Unit, house_subentry
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -230,6 +231,14 @@ async def async_setup_entry(
         if unit.energy_sensors:
             keys = energy_keys(unit, engine.unit_modes(unit) if unit.has_modes else ())
             unit_sensors += _energy_sensors(engine, entry, unit, unit_dev, keys)
+        # Only a battery with a state of charge sensor gets a price of its content
+        if unit.kind == KIND_BATTERY and unit.soc_sensor and engine.has_prices:
+            unit_sensors.append(
+                _with_entity_id(
+                    ElectricityFlowStockPriceSensor(engine, entry, unit, unit_dev),
+                    stock_price_entity_id(unit.name),
+                )
+            )
         groups.append((unit_sensors, unit.id))
 
     # Remove the sensors that are not made any more
@@ -676,6 +685,60 @@ class ElectricityFlowEnergySensor(ElectricityFlowCostSensor):
     def extra_state_attributes(self) -> dict[str, object]:
         """Return the details of the last quarter."""
         return {k: v for k, v in self._last_quarter.items() if k != "last_quarter_cost"}
+
+
+class ElectricityFlowStockPriceSensor(SensorEntity):
+    """The average price per kWh of the energy that is in a battery now.
+
+    Charging comes in at the price of its source (solar or grid), discharging
+    goes out at the average price. Updated every finished quarter.
+    """
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 3
+    _attr_translation_key = "stock_price"
+    _unrecorded_attributes = frozenset({"stock_kwh", "stock_cost"})
+
+    def __init__(
+        self,
+        engine: ElectricityFlowEngine,
+        entry: ElectricityFlowConfigEntry,
+        unit: Unit,
+        device: DeviceInfo,
+    ) -> None:
+        """Initialize the sensor."""
+        self._engine = engine
+        self._unit_id = unit.id
+        self._attr_unique_id = f"{entry.entry_id}_{unit.id}_stock_price"
+        self._attr_device_info = device
+
+    async def async_added_to_hass(self) -> None:
+        """Update after every finished quarter."""
+        currency = self.hass.config.currency
+        self._attr_native_unit_of_measurement = f"{currency}/{UnitOfEnergy.KILO_WATT_HOUR}"
+        self._attr_icon = currency_icon(currency)
+        self.async_on_remove(self._engine.async_add_booking_listener(self._handle_booking))
+
+    @callback
+    def _handle_booking(self, booking: QuarterBooking) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the average price of the energy in the battery."""
+        price = self._engine.battery_stocks[self._unit_id].price
+        return None if price is None else round(price, COST_PRECISION)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        """Return the energy in the battery and what it cost."""
+        stock = self._engine.battery_stocks[self._unit_id]
+        return {
+            "stock_kwh": round(stock.kwh, OUTPUT_PRECISION),
+            "stock_cost": round(stock.value, COST_PRECISION),
+        }
 
 
 class ElectricityFlowModeSensor(SensorEntity):

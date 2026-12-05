@@ -27,8 +27,10 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 
 from .const import (
+    CONF_BATTERY_CAPACITY,
     CONF_BATTERY_CHARGE_SENSORS,
     CONF_BATTERY_DISCHARGE_SENSORS,
+    CONF_BATTERY_SOC_SENSOR,
     CONF_CLIMATE_ENTITIES,
     CONF_CONSUMER_SENSORS,
     CONF_ENERGY_SENSORS,
@@ -117,6 +119,9 @@ class Unit:
     standby_power: float | None = None
     # kWh sensors of the device for the day and month
     energy_sensors: bool = False
+    # A battery: optional state of charge sensor and the capacity (kWh)
+    soc_sensor: str | None = None
+    capacity: float | None = None
 
     @property
     def mode_entities(self) -> tuple[str, ...]:
@@ -213,6 +218,8 @@ def unit_from_subentry(subentry: ConfigSubentry) -> Unit | None:
         mode_sensor=mode_settings(data)[1],
         standby_power=parse_standby_power(data.get(CONF_STANDBY_POWER)),
         energy_sensors=bool(data.get(CONF_ENERGY_SENSORS, False)),
+        soc_sensor=data.get(CONF_BATTERY_SOC_SENSOR) or None,
+        capacity=parse_standby_power(data.get(CONF_BATTERY_CAPACITY)),
     )
 
 

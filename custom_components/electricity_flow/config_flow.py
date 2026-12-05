@@ -35,8 +35,10 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.template import Template
 
 from .const import (
+    CONF_BATTERY_CAPACITY,
     CONF_BATTERY_CHARGE_SENSORS,
     CONF_BATTERY_DISCHARGE_SENSORS,
+    CONF_BATTERY_SOC_SENSOR,
     CONF_CLIMATE_ENTITIES,
     CONF_CONSUMER_SENSORS,
     CONF_DASHBOARD_DEVICES,
@@ -357,6 +359,21 @@ def _modes_schema(defaults: dict[str, Any]) -> Any:
     )
 
 
+def _soc_schema(defaults: dict[str, Any]) -> Any:
+    """Second page of a battery: its state of charge sensor and capacity."""
+    capacity = parse_standby_power(defaults.get(CONF_BATTERY_CAPACITY))
+    return vol.Schema(
+        {
+            vol.Optional(
+                CONF_BATTERY_SOC_SENSOR,
+                description={"suggested_value": defaults.get(CONF_BATTERY_SOC_SENSOR)},
+            ): SOC_SELECTOR,
+            # A default (0 = not set) so the field always shows its label
+            vol.Optional(CONF_BATTERY_CAPACITY, default=capacity or 0): CAPACITY_SELECTOR,
+        }
+    )
+
+
 def _forget_schema(known: dict[str, str]) -> Any:
     """Third page of a changed device: the modes to remove."""
     options = [selector.SelectOptionDict(value=key, label=name) for key, name in known.items()]
@@ -408,6 +425,18 @@ MODE_SENSOR_SELECTOR = selector.EntitySelector(
 DEVICE_MODE_SELECTOR = selector.EntitySelector(
     selector.EntitySelectorConfig(
         domain=["sensor", "select", "input_select", "binary_sensor", "input_boolean", "climate"]
+    )
+)
+
+# The state of charge of a battery (% or kWh)
+SOC_SELECTOR = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
+CAPACITY_SELECTOR = selector.NumberSelector(
+    selector.NumberSelectorConfig(
+        min=0,
+        max=1000,
+        step=0.1,
+        mode=selector.NumberSelectorMode.BOX,
+        unit_of_measurement="kWh",
     )
 )
 
@@ -613,6 +642,40 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Form of a heat pump when it is changed."""
         return await self.async_step_reconfigure(user_input)
+
+    async def async_step_battery_soc(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Second page of a new battery: its state of charge."""
+        return await self._async_soc_form(user_input, "battery_soc")
+
+    async def async_step_reconfigure_battery_soc(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Second page of a battery when it is changed."""
+        return await self._async_soc_form(user_input, "reconfigure_battery_soc")
+
+    async def _async_soc_form(
+        self, user_input: dict[str, Any] | None, step_id: str
+    ) -> SubentryFlowResult:
+        if self._pending is None:
+            return await self.async_step_user()
+        title, data = self._pending
+        if user_input is None:
+            defaults = dict(self._get_reconfigure_subentry().data) if self._reconfiguring else {}
+            return self.async_show_form(
+                step_id=step_id,
+                data_schema=_soc_schema(defaults),
+                description_placeholders={"name": title},
+            )
+        skip = (CONF_BATTERY_SOC_SENSOR, CONF_BATTERY_CAPACITY)
+        data = {k: v for k, v in data.items() if k not in skip}
+        if sensor := user_input.get(CONF_BATTERY_SOC_SENSOR):
+            data[CONF_BATTERY_SOC_SENSOR] = sensor
+        if (capacity := parse_standby_power(user_input.get(CONF_BATTERY_CAPACITY))) is not None:
+            data[CONF_BATTERY_CAPACITY] = capacity
+        self._pending = None
+        return self._async_save(title, data)
 
     async def async_step_heat_pump_modes(
         self, user_input: dict[str, Any] | None = None
@@ -849,6 +912,10 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
                         else self._async_device_modes_form
                     )
                     return await modes_form(None, f"{step_id or kind}_modes")
+                if kind == KIND_BATTERY:
+                    # The state of charge on a second page
+                    self._pending = (title, data)
+                    return await self._async_soc_form(None, f"{step_id or kind}_soc")
                 return self._async_save(title, data)
             defaults = values
         return self.async_show_form(
