@@ -285,6 +285,7 @@ async def test_add_everything_with_devices(hass: HomeAssistant) -> None:
             result["flow_id"], {"next_step_id": "dashboard"}
         )
         schema = {str(k): k for k in result["data_schema"].schema}
+        assert result["step_id"] == "dashboard"
         # The list only has what is always added; the devices are the option below
         listed = result["description_placeholders"]["devices"]
         assert "Solar 1" in listed
@@ -301,3 +302,27 @@ async def test_add_everything_with_devices(hass: HomeAssistant) -> None:
         assert set(subs) == {"Grid", "Solar 1", "Solar 2", "Battery", "Laadpaal"}
         assert subs["Laadpaal"]["kind"] == "consumer"
         assert subs["Laadpaal"]["consumer_sensors"] == ["sensor.charger"]
+
+
+async def test_only_devices_left_has_a_page_of_its_own(hass: HomeAssistant) -> None:
+    """Nothing to list (grid, solar and battery are in): only the devices are offered."""
+    _states(hass)
+    hass.states.async_set("sensor.dishwasher", 1, KWH)
+    hass.states.async_set("sensor.charger", 1, {**KWH, "friendly_name": "Laadpaal"})
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={"diagnostic_sensors": False})
+    entry.add_to_hass(hass)
+    with _dashboard([], DEVICES):
+        result = await hass.config_entries.subentries.async_init(
+            (entry.entry_id, "device"), context={"source": "user"}
+        )
+        result = await hass.config_entries.subentries.async_configure(
+            result["flow_id"], {"next_step_id": "dashboard"}
+        )
+        assert result["step_id"] == "dashboard_devices"
+        assert result["description_placeholders"]["devices"] == ""
+        result = await hass.config_entries.subentries.async_configure(
+            result["flow_id"], {"devices": ["Laadpaal"]}
+        )
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+        assert {s.title for s in entry.subentries.values()} == {"Laadpaal"}

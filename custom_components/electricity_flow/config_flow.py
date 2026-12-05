@@ -536,22 +536,27 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
         """Add the grid, all solar sets and all batteries of the energy dashboard at once."""
+        return await self._async_dashboard(user_input)
+
+    async def async_step_dashboard_devices(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """The same when only devices are left to add (the page of the devices)."""
+        return await self._async_dashboard(user_input)
+
+    async def _async_dashboard(self, user_input: dict[str, Any] | None) -> SubentryFlowResult:
         devices = await self._dashboard_devices()
         if not devices:
             return await self.async_step_user()
         consumers = [title for kind, title, _ in devices if kind == KIND_CONSUMER]
+        # The grid, solar sets and batteries are always added: they are listed.
+        # The devices are the option below; without a list a page of their own.
+        listed = [f"- {title}" for kind, title, _ in devices if kind != KIND_CONSUMER]
         if user_input is None:
             return self.async_show_form(
-                step_id="dashboard",
+                step_id="dashboard" if listed else "dashboard_devices",
                 data_schema=_dashboard_schema(consumers),
-                # Only the grid, solar sets and batteries are listed: they are always
-                # added, the devices are the option below
-                description_placeholders={
-                    "devices": "\n".join(
-                        f"- {title}" for kind, title, _ in devices if kind != KIND_CONSUMER
-                    )
-                    or "-"
-                },
+                description_placeholders={"devices": "\n".join(listed)},
             )
         # Devices that are switched off in the form are not added
         chosen = set(user_input.get(CONF_DASHBOARD_DEVICES, consumers))
