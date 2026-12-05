@@ -11,7 +11,7 @@ their changes are in the section of the next release.
   sensor.
 
 ### Changed
-- Copy from the energy dashboard: devices are only an option to untick.
+- Copy from the energy dashboard: UI cosmetics.
 
 ## 0.14.0 - 2026-12-03
 
