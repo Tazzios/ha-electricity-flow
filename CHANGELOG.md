@@ -7,7 +7,8 @@ their changes are in the section of the next release.
 ## 0.15.0 - unreleased
 
 ### Added
-- **Price of the energy in a battery**: a sensor per battery with the average cost per kWh of what is stored now. Charging comes in at the price of its source, discharging goes out at the average. A second page of the battery takes an optional state of charge sensor (% with the capacity, or kWh) that keeps the content right. The sensor is only made for a battery with a state of charge sensor.
+- **Battery price**: the average cost per kWh of the energy in a battery. Needs a state of charge
+  sensor.
 
 ## 0.14.0 - 2026-12-03
 
