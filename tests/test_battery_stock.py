@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+
 from homeassistant.core import State
 
 from custom_components.electricity_flow.battery_stock import BatteryStock, soc_to_kwh
