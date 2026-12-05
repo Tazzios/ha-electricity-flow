@@ -672,7 +672,7 @@
             "devices": "Devices to add"
           },
           "data_description": {
-            "devices": "Devices from the energy dashboard. All are on; switch one off to skip it."
+            "devices": "Devices from the energy dashboard. Untick to not import it."
           }
         }
       }

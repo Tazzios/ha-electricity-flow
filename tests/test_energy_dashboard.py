@@ -285,6 +285,11 @@ async def test_add_everything_with_devices(hass: HomeAssistant) -> None:
             result["flow_id"], {"next_step_id": "dashboard"}
         )
         schema = {str(k): k for k in result["data_schema"].schema}
+        # The list only has what is always added; the devices are the option below
+        listed = result["description_placeholders"]["devices"]
+        assert "Solar 1" in listed
+        assert "Vaatwasser" not in listed
+        assert "Laadpaal" not in listed
         # All devices of the dashboard are on by default
         assert schema["devices"].default() == ["Vaatwasser", "Laadpaal"]
         result = await hass.config_entries.subentries.async_configure(

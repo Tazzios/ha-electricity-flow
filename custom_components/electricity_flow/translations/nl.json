@@ -672,7 +672,7 @@
             "devices": "Apparaten om toe te voegen"
           },
           "data_description": {
-            "devices": "Apparaten uit het Energiedashboard. Ze staan allemaal aan; zet er een uit om hem over te slaan."
+            "devices": "Apparaten uit het Energiedashboard. Vink uit om hem niet te importeren."
           }
         }
       }

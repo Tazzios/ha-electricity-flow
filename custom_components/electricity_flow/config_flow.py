@@ -544,8 +544,13 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
             return self.async_show_form(
                 step_id="dashboard",
                 data_schema=_dashboard_schema(consumers),
+                # Only the grid, solar sets and batteries are listed: they are always
+                # added, the devices are the option below
                 description_placeholders={
-                    "devices": "\n".join(f"- {title}" for _, title, _ in devices)
+                    "devices": "\n".join(
+                        f"- {title}" for kind, title, _ in devices if kind != KIND_CONSUMER
+                    )
+                    or "-"
                 },
             )
         # Devices that are switched off in the form are not added
