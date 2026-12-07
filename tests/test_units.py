@@ -315,6 +315,8 @@ async def test_device_totals(hass: HomeAssistant, freezer: FrozenDateTimeFactory
     # 2 kWh: 1.0 kWh, at the same average price
     assert round(_val(hass, "sensor.ef_accu_a_stock_price"), 5) == 0.26667
     assert hass.states.get("sensor.ef_accu_a_stock_price").attributes["stock_kwh"] == 1.0
+    # The cost is that of the whole content: 1.0 kWh at the average price
+    assert hass.states.get("sensor.ef_accu_a_stock_price").attributes["stock_cost"] == 0.26667
     # A battery without a state of charge sensor gets no such sensor
     assert hass.states.get("sensor.ef_accu_b_stock_price") is None
 

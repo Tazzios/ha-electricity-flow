@@ -733,11 +733,16 @@ class ElectricityFlowStockPriceSensor(SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
-        """Return the energy in the battery and what it cost."""
+        """Return the energy in the battery and what it is worth.
+
+        The cost is that of the whole content at the average price (also the
+        part without a price of its own), so cost / kWh is the sensor value.
+        """
         stock = self._engine.battery_stocks[self._unit_id]
+        price = stock.price
         return {
             "stock_kwh": round(stock.kwh, OUTPUT_PRECISION),
-            "stock_cost": round(stock.value, COST_PRECISION),
+            "stock_cost": None if price is None else round(price * stock.kwh, COST_PRECISION),
         }
 
 
