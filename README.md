@@ -1,5 +1,7 @@
 # Electricity Flow integration
 
+<img align="right" width="150" height="150" src="custom_components/electricity_flow/brand/icon.png">
+
 Custom Home Assistant integration that calculates every minute how energy flows between solar, battery, grid, home and devices, and shows what each flow costs or earns. 
 Prices can be set per flow.
 
