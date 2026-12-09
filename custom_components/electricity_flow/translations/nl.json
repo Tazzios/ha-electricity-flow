@@ -252,6 +252,9 @@
       "consumer_grid_to_home_energy_month": {
         "name": "Maand kWh – Net naar {name}"
       },
+      "stock_price": {
+        "name": "Prijs opgeslagen energie"
+      },
       "device_current_mode": {
         "name": "Stand",
         "state": {
@@ -628,6 +631,30 @@
             "standby_power": "Optioneel. Een minuut met een gemiddeld vermogen hieronder telt als stand-by, wat de stand ook is. 0: uit."
           }
         },
+        "battery_soc": {
+          "title": "Laadtoestand (optioneel)",
+          "description": "Geef aan waar de inhoud van {name} te lezen is. Zo blijft de prijs van de opgeslagen energie in lijn met de echte inhoud. Laat alles leeg om alleen de laad- en ontlaadmeters te volgen.",
+          "data": {
+            "soc_sensor": "Laadtoestand-sensor (SoC)",
+            "capacity": "Capaciteit"
+          },
+          "data_description": {
+            "soc_sensor": "Optioneel. Een sensor in % (vul dan ook de capaciteit in) of in kWh (de energie in de accu).",
+            "capacity": "Optioneel. De bruikbare capaciteit in kWh, nodig voor een sensor in %. 0: niet ingesteld."
+          }
+        },
+        "reconfigure_battery_soc": {
+          "title": "Laadtoestand (optioneel)",
+          "description": "Geef aan waar de inhoud van {name} te lezen is. Zo blijft de prijs van de opgeslagen energie in lijn met de echte inhoud. Laat alles leeg om alleen de laad- en ontlaadmeters te volgen.",
+          "data": {
+            "soc_sensor": "Laadtoestand-sensor (SoC)",
+            "capacity": "Capaciteit"
+          },
+          "data_description": {
+            "soc_sensor": "Optioneel. Een sensor in % (vul dan ook de capaciteit in) of in kWh (de energie in de accu).",
+            "capacity": "Optioneel. De bruikbare capaciteit in kWh, nodig voor een sensor in %. 0: niet ingesteld."
+          }
+        },
         "reconfigure_consumer_forget": {
           "title": "Standen wissen",
           "description": "De standen die tot nu toe bij {name} zijn voorgekomen.",
@@ -638,6 +665,16 @@
             "forget_modes": "Optioneel. De aangevinkte standen en hun sensoren worden bij opslaan verwijderd. Een stand die terugkomt, wordt opnieuw gemaakt. Niets aangevinkt: alles blijft."
           }
         },
+        "dashboard_devices": {
+          "title": "Apparaten toevoegen van het Energiedashboard",
+          "description": "Kies welke apparaten uit het Energiedashboard je toevoegt, met hun meter. Je kunt ze daarna nog wijzigen.",
+          "data": {
+            "devices": "Apparaten"
+          },
+          "data_description": {
+            "devices": "Apparaten uit het Energiedashboard. Vink uit om hem niet te importeren."
+          }
+        },
         "dashboard": {
           "title": "Alles toevoegen van het Energiedashboard",
           "description": "Deze apparaten worden toegevoegd met de meters en prijzen van het Energiedashboard:\n\n{devices}\n\nJe kunt ze daarna elk nog wijzigen.",
@@ -645,7 +682,7 @@
             "devices": "Apparaten om toe te voegen"
           },
           "data_description": {
-            "devices": "Apparaten uit het Energiedashboard. Ze staan allemaal aan; zet er een uit om hem over te slaan."
+            "devices": "Apparaten uit het Energiedashboard. Vink uit om hem niet te importeren."
           }
         }
       }

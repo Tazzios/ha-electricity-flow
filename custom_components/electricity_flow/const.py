@@ -10,6 +10,9 @@ DOMAIN: Final = "electricity_flow"
 CONF_SOLAR_SENSORS: Final = "solar_sensors"
 CONF_BATTERY_CHARGE_SENSORS: Final = "battery_charge_sensors"
 CONF_BATTERY_DISCHARGE_SENSORS: Final = "battery_discharge_sensors"
+# Optional state of charge of a battery (% with the capacity in kWh, or a kWh sensor)
+CONF_BATTERY_SOC_SENSOR: Final = "soc_sensor"
+CONF_BATTERY_CAPACITY: Final = "capacity"
 CONF_GRID_IMPORT_SENSOR: Final = "grid_import_sensor"
 CONF_GRID_EXPORT_SENSOR: Final = "grid_export_sensor"
 # Meter of a consumer (a device under the house, like a car charger)

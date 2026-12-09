@@ -39,7 +39,10 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.template import Template
 from homeassistant.util import dt as dt_util
 
+from .battery_stock import BatteryStock, soc_to_kwh
 from .calculation import (
+    BATTERY_CHARGE_FLOWS,
+    BATTERY_DISCHARGE_FLOWS,
     ConsumerSplit,
     FlowInput,
     FlowResult,
@@ -271,6 +274,10 @@ class ElectricityFlowEngine:
         self.period_input = FlowInput()
         # Costs of the last finished quarter (None until the first one ends)
         self.last_booking: QuarterBooking | None = None
+        # battery id -> the energy in the battery and what it cost
+        self.battery_stocks: dict[str, BatteryStock] = {
+            unit.id: BatteryStock() for unit in self._units_of(KIND_BATTERY)
+        }
 
         # last seen meter value (kWh) and the moment it was seen, per entity
         self._last_value: dict[str, float] = {}
@@ -305,6 +312,11 @@ class ElectricityFlowEngine:
             if self.consumers:
                 keys.add(REST_KEY)
         return keys
+
+    @property
+    def has_prices(self) -> bool:
+        """Return whether any price is set."""
+        return bool(self._price_avg)
 
     @property
     def main_cost_keys(self) -> set[str]:
@@ -348,6 +360,8 @@ class ElectricityFlowEngine:
     async def async_start(self) -> None:
         """Restore state, take the first readings and start listening."""
         await self._async_restore()
+        for battery in self._units_of(KIND_BATTERY):
+            self.sync_battery_stock(battery)
 
         self.issues.check_duplicates(self.sources)
         self._update_consumer_issues()
@@ -399,6 +413,10 @@ class ElectricityFlowEngine:
         same_period = stored_start is not None and stored_start == self.period_start
         self._restore_consumer_day(data)
         self._restore_modes(data)
+        stocks = data.get("battery_stocks", {})
+        for battery_id in self.battery_stocks:
+            if isinstance(stocks, dict) and battery_id in stocks:
+                self.battery_stocks[battery_id] = BatteryStock.from_dict(stocks[battery_id])
         prices = data.get("prices", {})
         for entity_id, averager in self._price_avg.items():
             if isinstance(prices.get(entity_id), dict):
@@ -486,6 +504,9 @@ class ElectricityFlowEngine:
             },
             "prices": {
                 entity_id: averager.as_dict(now) for entity_id, averager in self._price_avg.items()
+            },
+            "battery_stocks": {
+                battery_id: stock.as_dict() for battery_id, stock in self.battery_stocks.items()
             },
         }
 
@@ -926,6 +947,7 @@ class ElectricityFlowEngine:
                     unit_costs[battery.id][key] = QuarterCost(
                         kwh=flows.get(key, 0.0), price=costs[key].price
                     )
+        self._book_battery_stocks(unit_costs)
         unit_totals = {
             unit.id: signed_total(self._total_parts(unit, unit_costs[unit.id], costs))
             for unit in self.units
@@ -939,6 +961,37 @@ class ElectricityFlowEngine:
         )
         for booking_callback in list(self._booking_listeners):
             booking_callback(self.last_booking)
+
+    def _book_battery_stocks(self, unit_costs: dict[str, dict[str, QuarterCost]]) -> None:
+        """Add what the batteries charged, take out what they delivered.
+
+        Charging comes in at the price of its source, discharging goes out at
+        the average price. With a state of charge sensor the content is then
+        set to the real one (the average price stays).
+        """
+        for battery in self._units_of(KIND_BATTERY):
+            stock = self.battery_stocks[battery.id]
+            flows = self.unit_results.get(battery.id, {})
+            for key in BATTERY_CHARGE_FLOWS:
+                kwh = flows.get(key, 0.0)
+                cost = unit_costs[battery.id].get(key)
+                stock.charge(kwh, None if cost is None else cost.cost)
+            stock.discharge(sum(flows.get(key, 0.0) for key in BATTERY_DISCHARGE_FLOWS))
+            self.sync_battery_stock(battery)
+
+    @callback
+    def sync_battery_stock(self, battery: Unit) -> None:
+        """Set the content of a battery to its state of charge sensor (if it has one)."""
+        if not battery.soc_sensor:
+            return
+        kwh = soc_to_kwh(self.hass.states.get(battery.soc_sensor), battery.capacity)
+        if kwh is None:
+            return
+        stock = self.battery_stocks[battery.id]
+        if kwh < stock.kwh:
+            stock.scale(kwh)
+        else:
+            stock.kwh = kwh
 
     def _unit_energy(self, unit: Unit) -> dict[str, float]:
         """Return the kWh of a device in the period that ends, for its kWh sensors.

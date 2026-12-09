@@ -97,6 +97,11 @@ def mode_entity_id(device_name: str) -> str:
     return f"sensor.ef_{device_slug(device_name)}_mode"
 
 
+def stock_price_entity_id(device_name: str) -> str:
+    """Return the entity id of the price of the energy in a battery."""
+    return f"sensor.ef_{device_slug(device_name)}_stock_price"
+
+
 def mode_quarter_entity_id(mode: str, device_name: str) -> str:
     """Return the entity id of the kWh of a mode in the quarter (diagnostic)."""
     return f"sensor.ef_output_{device_slug(device_name, _RESERVED_CONSUMER)}_{mode}_kwh"

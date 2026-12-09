@@ -252,6 +252,9 @@
       "consumer_grid_to_home_energy_month": {
         "name": "Month kWh – Grid to {name}"
       },
+      "stock_price": {
+        "name": "Price of stored energy"
+      },
       "device_current_mode": {
         "name": "Mode",
         "state": {
@@ -628,6 +631,30 @@
             "standby_power": "Optional. A minute with an average power below this counts as stand-by, whatever the mode. 0: off."
           }
         },
+        "battery_soc": {
+          "title": "State of charge (optional)",
+          "description": "Tell where the content of {name} can be read. It keeps the price of the stored energy in line with the real content. Leave everything empty to follow it from the charge and discharge meters only.",
+          "data": {
+            "soc_sensor": "State of charge sensor",
+            "capacity": "Capacity"
+          },
+          "data_description": {
+            "soc_sensor": "Optional. A sensor in % (also fill in the capacity) or in kWh (the energy in the battery).",
+            "capacity": "Optional. The usable capacity in kWh, needed for a sensor in %. 0: not set."
+          }
+        },
+        "reconfigure_battery_soc": {
+          "title": "State of charge (optional)",
+          "description": "Tell where the content of {name} can be read. It keeps the price of the stored energy in line with the real content. Leave everything empty to follow it from the charge and discharge meters only.",
+          "data": {
+            "soc_sensor": "State of charge sensor",
+            "capacity": "Capacity"
+          },
+          "data_description": {
+            "soc_sensor": "Optional. A sensor in % (also fill in the capacity) or in kWh (the energy in the battery).",
+            "capacity": "Optional. The usable capacity in kWh, needed for a sensor in %. 0: not set."
+          }
+        },
         "reconfigure_consumer_forget": {
           "title": "Remove modes",
           "description": "The modes seen so far for {name}.",
@@ -638,6 +665,16 @@
             "forget_modes": "Optional. The selected modes and their sensors are removed on save. A mode that comes back is made again. Nothing selected: everything stays."
           }
         },
+        "dashboard_devices": {
+          "title": "Add devices from the energy dashboard",
+          "description": "Choose which devices of the energy dashboard you add, with their meter. You can change each of them afterwards.",
+          "data": {
+            "devices": "Devices"
+          },
+          "data_description": {
+            "devices": "Devices from the energy dashboard. Untick to not import it."
+          }
+        },
         "dashboard": {
           "title": "Add everything from the energy dashboard",
           "description": "These devices are added with the meters and prices of the energy dashboard:\n\n{devices}\n\nYou can change each of them afterwards.",
@@ -645,7 +682,7 @@
             "devices": "Devices to add"
           },
           "data_description": {
-            "devices": "Devices from the energy dashboard. All are on; switch one off to skip it."
+            "devices": "Devices from the energy dashboard. Untick to not import it."
           }
         }
       }

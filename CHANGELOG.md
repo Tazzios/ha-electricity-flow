@@ -4,7 +4,16 @@ All notable changes per version. A version that is not released yet has "unrelea
 instead of a date; the release workflow fills in the date. Test versions are not listed:
 their changes are in the section of the next release.
 
-## 0.14.0 - unreleased
+## 0.15.0 - unreleased
+
+### Added
+- **Battery price**: the average cost per kWh of the energy in a battery. Needs a state of charge
+  sensor.
+
+### Changed
+- Copy from the energy dashboard: UI cosmetics.
+
+## 0.14.0 - 2026-12-03
 
 ### Added
 - **Energy dashboard**: Import configuration from the Home Assistant energy dashboard.
